@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>صيدليتي - نظام إدارة الصيدلية</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="صيدليتي">
+<style>
+*{box-sizing:border-box;font-family:system-ui,Tahoma}body{margin:0;background:#f1f5f9;color:#0f172a}
+header{background:#0f766e;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+header b{font-size:19px}header span{font-size:12px;opacity:.9}
+nav{display:flex;gap:6px;padding:10px;overflow:auto;background:#fff;position:sticky;top:53px;z-index:9}
+nav button{border:0;background:#e2e8f0;padding:10px 14px;border-radius:20px;white-space:nowrap;font-weight:700;cursor:pointer}
+nav button.on{background:#0f766e;color:#fff}
+.wrap{padding:12px;max-width:1100px;margin:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:#fff;padding:14px;border-radius:14px;box-shadow:0 1px 4px #0001}
+.card small{color:#64748b}.card h2{margin:6px 0;font-size:22px}
+.card.green{border-top:4px solid #16a34a}.card.blue{border-top:4px solid #2563eb}.card.orange{border-top:4px solid #ea580c}.card.red{border-top:4px solid #dc2626}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;margin:5px 0;font-size:15px;background:#fff}
+button{cursor:pointer}.btn{background:#0f766e;color:#fff;border:0;padding:11px;border-radius:10px;font-weight:700;width:100%}
+.btn2{background:#0ea5e9;color:#fff;border:0;padding:8px 10px;border-radius:8px;font-weight:700}
+.btnD{background:#fee2e2;color:#dc2626;border:0;padding:8px 10px;border-radius:8px;font-weight:700}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:9px 7px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:13px}
+th{background:#0f766e;color:#fff}.low{color:#dc2626;font-weight:800}
+.badge{background:#dcfce7;color:#166534;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700}
+.flex{display:flex;gap:8px}.flex>*{flex:1}
+.item{background:#fff;padding:10px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.hidden{display:none}.cat{font-size:11px;color:#0f766e;font-weight:700}
+@media print{header,nav,.noPrint{display:none!important}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<header><div><b id="phName">💊 صيدليتي</b><br><span>نظام إدارة الصيدلية - مبيعات | مخزون | ديون | تقارير</span></div><div style="text-align:left"><b id="today"></b><br><span id="clock"></span></div></header>
+<nav>
+<button class="on" onclick="show('dash',this)">🏠 لوحة</button>
+<button onclick="show('sale',this)">🛒 بيع</button>
+<button onclick="show('inv',this)">📦 المخزون</button>
+<button onclick="show('add',this)">➕ إضافة دواء</button>
+<button onclick="show('debts',this)">👥 ديون</button>
+<button onclick="show('rep',this)">📊 تقارير</button>
+<button onclick="show('set',this)">⚙️ إعدادات</button>
+<button id="installBtn" class="hidden" style="background:#0ea5e9;color:#fff" onclick="installPWA()">📲 تثبيت التطبيق</button>
+</nav>
+<div class="wrap">
+
+<!-- DASH -->
+<div id="dash">
+<div class="cards">
+<div class="card green"><small>مبيعات اليوم</small><h2 id="dToday">0 ج</h2><span id="dTodayN">0 فاتورة</span></div>
+<div class="card blue"><small>إجمالي المبيعات</small><h2 id="dAll">0 ج</h2><span>كل الفواتير</span></div>
+<div class="card orange"><small>أصناف المخزون</small><h2 id="dItems">0</h2><span id="dQty">0 علبة</span></div>
+<div class="card red"><small>تنبيهات</small><h2 id="dLow">0</h2><span>ناقص / منتهي</span></div>
+</div>
+<div class="card" style="margin-top:10px"><b>🔥 الأكثر مبيعاً اليوم</b><div id="topList" style="margin-top:8px;color:#475569">لا توجد مبيعات بعد</div></div>
+<div class="card" style="margin-top:10px"><b>⚠️ أدوية قاربت تنتهي / ناقصة</b><div id="lowList" style="margin-top:8px"></div></div>
+</div>
+
+<!-- SALE -->
+<div id="sale" class="hidden">
+<div class="card"><b>🛒 نقطة بيع - فاتورة جديدة</b>
+<input id="search" placeholder="🔍 ابحث باسم الدواء... مثال: Amiclav" oninput="renderSale()">
+<select id="catFilter" onchange="renderSale()"><option value="">كل التصنيفات</option></select>
+<div id="saleList" style="margin-top:8px"></div>
+</div>
+<div class="card" style="margin-top:10px"><b>🧾 سلة البيع</b><div id="cart"></div>
+<div class="flex"><input id="custName" placeholder="اسم الزبون (اختياري)"><select id="payType"><option value="كاش">💵 كاش</option><option value="دين">📝 دين</option><option value="بنكك">📱 بنكك</option></select></div>
+<h2 id="total" style="text-align:center">الإجمالي: 0 ج</h2>
+<button class="btn" onclick="checkout()">✅ إتمام البيع وطباعة الفاتورة</button>
+<button class="btn noPrint" style="background:#64748b;margin-top:6px" onclick="clearCart()">🗑️ مسح السلة</button>
+</div>
+</div>
+
+<!-- INVENTORY -->
+<div id="inv" class="hidden">
+<div class="card"><b>📦 المخزون - 110 صنف جاهز</b>
+<input placeholder="ابحث في المخزون..." oninput="renderInv(this.value)">
+<div style="overflow:auto"><table><thead><tr><th>الدواء</th><th>النوع</th><th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>إجراء</th></tr></thead><tbody id="invBody"></tbody></table></div></div>
+</div>
+
+<!-- ADD -->
+<div id="add" class="hidden"><div class="card"><b>➕ إضافة دواء جديد</b>
+<input id="nName" placeholder="اسم الدواء"><input id="nCat" placeholder="النوع - مثال: مضاد حيوي"><div class="flex"><input id="nBuy" type="number" placeholder="سعر الشراء"><input id="nSell" type="number" placeholder="سعر البيع"></div><div class="flex"><input id="nQty" type="number" placeholder="الكمية"><input id="nExp" type="date"></div><button class="btn" onclick="addDrug()">حفظ الدواء</button></div></div>
+
+<!-- DEBTS -->
+<div id="debts" class="hidden"><div class="card"><b>👥 ديون الزبائن</b><div id="debtList"></div></div></div>
+
+<!-- REPORTS -->
+<div id="rep" class="hidden"><div class="card"><b>📊 التقارير والفواتير</b><div id="repList"></div><button class="btn" style="background:#dc2626;margin-top:10px" onclick="resetAll()">⚠️ مسح كل البيانات والرجوع للمخزون الأصلي</button></div></div>
+
+<!-- SETTINGS -->
+<div id="set" class="hidden">
+<div class="card"><b>⚙️ إعدادات الصيدلية</b><input id="sName" placeholder="اسم الصيدلية الجديد"><input id="sPhone" placeholder="رقم التلفون"><button class="btn" onclick="saveSet()">حفظ الإعدادات</button><p style="font-size:13px;color:#64748b">الاسم هنا بيظهر في الفاتورة وفي أعلى النظام. بتقدر تغيرو أي وقت.</p></div>
+<div class="card" style="margin-top:10px"><b>💾 النسخ الاحتياطي واستعادة البيانات</b>
+<p style="font-size:13px;color:#64748b">احفظ نسخة من المخزون والمبيعات والديون على جهازك، أو استعد نسخة سابقة.</p>
+<div class="flex">
+<button class="btn2" onclick="exportBackup()">⬇️ تحميل نسخة احتياطية</button>
+<button class="btn" style="background:#334155" onclick="document.getElementById('backupFile').click()">⬆️ استعادة نسخة</button>
+</div>
+<input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)">
+</div>
+</div>
+
+</div>
+<script>
+const DEFAULT_ITEMS=[
+{n:"Amiclav 625 MG TABS",c:"مضاد حيوي",b:17953,s:22500,q:24,exp:"2027-06-01"},
+{n:"Amiclav 1000 MG TABS",c:"مضاد حيوي",b:22113,s:27700,q:20,exp:"2027-06-01"},
+{n:"Amiclav 457 Susp",c:"مضاد حيوي",b:14215,s:17800,q:15,exp:"2027-03-01"},
+{n:"Amiclav 228 Susp",c:"مضاد حيوي",b:9480,s:11900,q:15,exp:"2027-03-01"},
+{n:"Amixime 400 mg Cap",c:"مضاد حيوي",b:8726,s:10900,q:30,exp:"2027-05-01"},
+{n:"Amixime 200 mg Cap",c:"مضاد حيوي",b:6429,s:8100,q:25,exp:"2027-05-01"},
+{n:"Amixime 100 Susp",c:"مضاد حيوي",b:7435,s:9300,q:18,exp:"2027-04-01"},
+{n:"Azimax 500 mg Cap",c:"مضاد حيوي",b:6123,s:7700,q:40,exp:"2027-07-01"},
+{n:"Azimax 250 mg Cap",c:"مضاد حيوي",b:6123,s:7700,q:40,exp:"2027-07-01"},
+{n:"Azimax 200 Susp",c:"مضاد حيوي",b:7435,s:9300,q:20,exp:"2027-04-01"},
+{n:"Doxim 200 mg Caps",c:"مضاد حيوي",b:9841,s:12300,q:25,exp:"2027-05-01"},
+{n:"Amiciprox 500 mg",c:"مضاد حيوي",b:43521,s:54400,q:10,exp:"2027-06-01"},
+{n:"Ceftirol 1g Inj",c:"مضاد حيوي",b:5400,s:6800,q:30,exp:"2027-02-01"},
+{n:"Ediceft 1g Inj",c:"مضاد حيوي",b:5999,s:7500,q:20,exp:"2027-02-01"},
+{n:"Cefix 400 Caps",c:"مضاد حيوي",b:9600,s:12000,q:15,exp:"2027-05-01"},
+{n:"Cefodox 200 Cap",c:"مضاد حيوي",b:13000,s:16300,q:12,exp:"2027-05-01"},
+{n:"Amoxillin 250 Susp",c:"مضاد حيوي",b:6633,s:8300,q:20,exp:"2027-04-01"},
+{n:"Amilox 500 mg",c:"مضاد حيوي",b:45100,s:56400,q:8,exp:"2027-06-01"},
+{n:"Actipenem 1g Inj",c:"مضاد حيوي",b:20744,s:26000,q:10,exp:"2027-03-01"},
+{n:"Ciprozal 500 mg",c:"مضاد حيوي",b:6650,s:8300,q:20,exp:"2027-06-01"},
+{n:"Ultraflox 500 mg",c:"مضاد حيوي",b:39999,s:50000,q:8,exp:"2027-06-01"},
+{n:"Levo 500 mg",c:"مضاد حيوي",b:7700,s:9600,q:20,exp:"2027-06-01"},
+{n:"Aminidazol 500 mg",c:"مضاد حيوي",b:69394,s:86700,q:5,exp:"2027-06-01"},
+{n:"Trichocid 500 mg",c:"مضاد حيوي",b:48300,s:60400,q:6,exp:"2027-06-01"},
+{n:"Scolexin 500 Caps",c:"مضاد حيوي",b:87000,s:108800,q:4,exp:"2027-06-01"},
+{n:"Azinil 500 mg",c:"مضاد حيوي",b:4300,s:5400,q:30,exp:"2027-06-01"},
+{n:"Keflen 125 Susp",c:"مضاد حيوي",b:5500,s:6900,q:15,exp:"2027-04-01"},
+{n:"Megamox 625",c:"مضاد حيوي",b:10000,s:12500,q:15,exp:"2027-06-01"},
+{n:"Amidol Extra 500 mg",c:"مسكن / خافض حرارة",b:4650,s:5800,q:50,exp:"2027-08-01"},
+{n:"Azadol Extra 500 mg",c:"مسكن / خافض حرارة",b:5990,s:7500,q:40,exp:"2027-08-01"},
+{n:"Paramol 500 mg",c:"مسكن / خافض حرارة",b:88000,s:110000,q:3,exp:"2027-08-01"},
+{n:"Polymol 500 mg",c:"مسكن / خافض حرارة",b:142000,s:177500,q:3,exp:"2027-08-01"},
+{n:"Pyredol Extra 500 mg",c:"مسكن / خافض حرارة",b:4999,s:6300,q:35,exp:"2027-08-01"},
+{n:"Pyredol Syrup",c:"مسكن / خافض حرارة",b:5700,s:7100,q:20,exp:"2027-04-01"},
+{n:"Cetal Extra 500 mg",c:"مسكن / خافض حرارة",b:5563,s:7000,q:30,exp:"2027-08-01"},
+{n:"Cetal Cold & Flu",c:"مسكن / خافض حرارة",b:5866,s:7300,q:25,exp:"2027-08-01"},
+{n:"Bren 400 mg Ibuprofen",c:"مسكن / خافض حرارة",b:14500,s:18100,q:20,exp:"2027-07-01"},
+{n:"Azaflam K 50 mg",c:"مسكن / خافض حرارة",b:5760,s:7200,q:25,exp:"2027-07-01"},
+{n:"Difisal SR 100 mg",c:"مسكن / خافض حرارة",b:10125,s:12700,q:20,exp:"2027-07-01"},
+{n:"Mobizal 15 mg",c:"مسكن / خافض حرارة",b:10300,s:12900,q:20,exp:"2027-07-01"},
+{n:"Mobizal 7.5 mg",c:"مسكن / خافض حرارة",b:7219,s:9000,q:20,exp:"2027-07-01"},
+{n:"Amiprofen Susp",c:"مسكن / خافض حرارة",b:5051,s:6300,q:20,exp:"2027-04-01"},
+{n:"Unidol 500 mg",c:"مسكن / خافض حرارة",b:7200,s:9000,q:30,exp:"2027-08-01"},
+{n:"Nopain 20 mg Inj",c:"مسكن / خافض حرارة",b:3800,s:4800,q:15,exp:"2027-03-01"},
+{n:"Amilosan 50 mg",c:"ضغط / قلب",b:5959,s:7500,q:30,exp:"2027-06-01"},
+{n:"Amilosan H 50/12.5",c:"ضغط / قلب",b:5959,s:7500,q:30,exp:"2027-06-01"},
+{n:"Candestan 16 mg",c:"ضغط / قلب",b:9846,s:12300,q:30,exp:"2027-06-01"},
+{n:"Amlozal 5 mg",c:"ضغط / قلب",b:5000,s:6300,q:30,exp:"2027-06-01"},
+{n:"Amlozal 10 mg",c:"ضغط / قلب",b:8064,s:10100,q:30,exp:"2027-06-01"},
+{n:"Amidipin 10 mg",c:"ضغط / قلب",b:4964,s:6200,q:30,exp:"2027-06-01"},
+{n:"Amicor 2.5 mg",c:"ضغط / قلب",b:4401,s:5500,q:30,exp:"2027-06-01"},
+{n:"Azapril 5 mg",c:"ضغط / قلب",b:8400,s:10500,q:30,exp:"2027-06-01"},
+{n:"Azapril 10 mg",c:"ضغط / قلب",b:10050,s:12600,q:30,exp:"2027-06-01"},
+{n:"Azapril 20 mg",c:"ضغط / قلب",b:13400,s:16800,q:20,exp:"2027-06-01"},
+{n:"Linopril 10 mg",c:"ضغط / قلب",b:23347,s:29200,q:15,exp:"2027-06-01"},
+{n:"Cozal 50 mg Losartan",c:"ضغط / قلب",b:13100,s:16400,q:20,exp:"2027-06-01"},
+{n:"Valsartan 160/10",c:"ضغط / قلب",b:17100,s:21400,q:15,exp:"2027-06-01"},
+{n:"Vilican H 80/12.5",c:"ضغط / قلب",b:12000,s:15000,q:15,exp:"2027-06-01"},
+{n:"Atorvazal 20 mg",c:"ضغط / قلب",b:10522,s:13200,q:25,exp:"2027-06-01"},
+{n:"Atorvazal 40 mg",c:"ضغط / قلب",b:14990,s:18800,q:25,exp:"2027-06-01"},
+{n:"Rozal 10 mg",c:"ضغط / قلب",b:12000,s:15000,q:25,exp:"2027-06-01"},
+{n:"Rozal 20 mg",c:"ضغط / قلب",b:13000,s:16300,q:25,exp:"2027-06-01"},
+{n:"Aspicor 75 mg",c:"ضغط / قلب",b:3600,s:4500,q:30,exp:"2027-06-01"},
+{n:"Amiformin 500 mg",c:"سكري",b:5796,s:7300,q:40,exp:"2027-06-01"},
+{n:"Amiformin 850 mg",c:"سكري",b:8375,s:10500,q:40,exp:"2027-06-01"},
+{n:"Azaformin 500 mg",c:"سكري",b:9500,s:11900,q:30,exp:"2027-06-01"},
+{n:"Azaformin 850 mg",c:"سكري",b:10630,s:13300,q:30,exp:"2027-06-01"},
+{n:"Glemizal 3 mg",c:"سكري",b:12550,s:15700,q:25,exp:"2027-06-01"},
+{n:"Glemizal 4 mg",c:"سكري",b:14350,s:18000,q:25,exp:"2027-06-01"},
+{n:"Glipra 2 mg",c:"سكري",b:5999,s:7500,q:25,exp:"2027-06-01"},
+{n:"Vildascot M 50/850",c:"سكري",b:15500,s:19400,q:15,exp:"2027-06-01"},
+{n:"Diavox Tab",c:"سكري",b:25000,s:31300,q:12,exp:"2027-06-01"},
+{n:"Pantam 40 mg Tabs",c:"معدة / هضم",b:7730,s:9700,q:30,exp:"2027-06-01"},
+{n:"Pantam 40 mg Inj",c:"معدة / هضم",b:4860,s:6100,q:20,exp:"2027-03-01"},
+{n:"Omefiz 20 mg",c:"معدة / هضم",b:4400,s:5500,q:30,exp:"2027-06-01"},
+{n:"Esomez 20 mg",c:"معدة / هضم",b:8600,s:10800,q:20,exp:"2027-06-01"},
+{n:"Esomez 40 mg",c:"معدة / هضم",b:10200,s:12800,q:20,exp:"2027-06-01"},
+{n:"Amigel Chewable",c:"معدة / هضم",b:32950,s:41200,q:10,exp:"2027-06-01"},
+{n:"Amigel Tab 500",c:"معدة / هضم",b:23520,s:29400,q:10,exp:"2027-06-01"},
+{n:"Mucogel Syrup",c:"معدة / هضم",b:10757,s:13500,q:15,exp:"2027-04-01"},
+{n:"Colospasmin 135 mg",c:"معدة / هضم",b:6490,s:8100,q:20,exp:"2027-06-01"},
+{n:"Colospasmin Forte",c:"معدة / هضم",b:12705,s:15900,q:15,exp:"2027-06-01"},
+{n:"Peridon Syrup",c:"معدة / هضم",b:3500,s:4400,q:15,exp:"2027-04-01"},
+{n:"Vomilex 10 mg",c:"معدة / هضم",b:9375,s:11700,q:20,exp:"2027-06-01"},
+{n:"Amither LDS 80/480",c:"ملاريا",b:5580,s:7000,q:30,exp:"2027-05-01"},
+{n:"Amither L 20/120",c:"ملاريا",b:6624,s:8300,q:30,exp:"2027-05-01"},
+{n:"Lumiart 80/480",c:"ملاريا",b:5999,s:7500,q:30,exp:"2027-05-01"},
+{n:"Fantem 20/120",c:"ملاريا",b:6600,s:8300,q:30,exp:"2027-05-01"},
+{n:"Amisunate 60 mg Inj",c:"ملاريا",b:7592,s:9500,q:15,exp:"2027-03-01"},
+{n:"Amisunate 120 mg Inj",c:"ملاريا",b:9417,s:11800,q:15,exp:"2027-03-01"},
+{n:"Amilyn DM Syrup",c:"كحة / حساسية",b:5399,s:6800,q:25,exp:"2027-04-01"},
+{n:"Amilyn Expectorant",c:"كحة / حساسية",b:5399,s:6800,q:25,exp:"2027-04-01"},
+{n:"Amilyn Paediatric",c:"كحة / حساسية",b:5399,s:6800,q:25,exp:"2027-04-01"},
+{n:"Amihistin 4 mg",c:"كحة / حساسية",b:24300,s:30400,q:15,exp:"2027-06-01"},
+{n:"Amihistin Syrup",c:"كحة / حساسية",b:3999,s:5000,q:20,exp:"2027-04-01"},
+{n:"Loratin 10 mg",c:"كحة / حساسية",b:14605,s:18300,q:20,exp:"2027-06-01"},
+{n:"Histacet 10 mg",c:"كحة / حساسية",b:6200,s:7800,q:20,exp:"2027-06-01"},
+{n:"Zimat Cetirizine",c:"كحة / حساسية",b:9856,s:12300,q:20,exp:"2027-06-01"},
+{n:"Montiget 4 mg",c:"كحة / حساسية",b:27600,s:34500,q:12,exp:"2027-06-01"},
+{n:"Montiget 5 mg",c:"كحة / حساسية",b:35037,s:43800,q:10,exp:"2027-06-01"},
+{n:"Amibutamol 4 mg",c:"كحة / حساسية",b:26750,s:33500,q:15,exp:"2027-06-01"},
+{n:"Bonair Inhaler",c:"كحة / حساسية",b:21500,s:26900,q:10,exp:"2027-05-01"},
+{n:"Folic Acid 5 mg",c:"فيتامينات",b:64516,s:80700,q:5,exp:"2027-06-01"},
+{n:"Haematin Syrup",c:"فيتامينات",b:6250,s:7800,q:20,exp:"2027-04-01"},
+{n:"Fe-Ferrol Caps",c:"فيتامينات",b:7500,s:9400,q:20,exp:"2027-06-01"},
+{n:"Pregnavox Tab",c:"فيتامينات",b:24000,s:30000,q:12,exp:"2027-06-01"},
+{n:"Mammy Care Tab",c:"فيتامينات",b:22000,s:27500,q:12,exp:"2027-06-01"},
+{n:"Pedevit Caps",c:"فيتامينات",b:5000,s:6300,q:20,exp:"2027-06-01"},
+{n:"Vit C Conical",c:"فيتامينات",b:15000,s:18800,q:15,exp:"2027-06-01"},
+{n:"All Vitamin",c:"فيتامينات",b:17860,s:22300,q:12,exp:"2027-06-01"},
+{n:"Carnitine Fort",c:"فيتامينات",b:77000,s:96300,q:5,exp:"2027-06-01"},
+{n:"Ferovital XT Syrup",c:"فيتامينات",b:7800,s:9800,q:15,exp:"2027-04-01"},
+{n:"Fusiderm Cream",c:"كريمات / قطرات",b:10500,s:13100,q:20,exp:"2027-05-01"},
+{n:"Fusiderm B Cream",c:"كريمات / قطرات",b:17999,s:22500,q:15,exp:"2027-05-01"},
+{n:"Tetracycline Eye Oint",c:"كريمات / قطرات",b:3000,s:3800,q:20,exp:"2027-05-01"},
+{n:"Trix Drop Eye",c:"كريمات / قطرات",b:6300,s:7900,q:15,exp:"2027-04-01"},
+{n:"Liocaine Gel 30g",c:"كريمات / قطرات",b:25150,s:31400,q:10,exp:"2027-05-01"},
+{n:"Volgesic Plus Cream",c:"كريمات / قطرات",b:5500,s:6900,q:15,exp:"2027-05-01"},
+{n:"Honey Cure Oint",c:"كريمات / قطرات",b:41216,s:51500,q:5,exp:"2027-05-01"},
+{n:"Acretin 0.05%",c:"كريمات / قطرات",b:18083,s:22600,q:10,exp:"2027-05-01"},
+{n:"Ketonaz Shampoo",c:"كريمات / قطرات",b:25000,s:31300,q:8,exp:"2027-05-01"},
+{n:"Cannula 20",c:"مستلزمات",b:78700,s:98400,q:2,exp:"2028-01-01"},
+{n:"Water for Injection 10ml",c:"مستلزمات",b:426,s:550,q:50,exp:"2028-01-01"},
+{n:"Myfix Adult Diaper L",c:"مستلزمات",b:176200,s:220300,q:2,exp:"2028-01-01"},
+{n:"Myfix Baby Diaper 2",c:"مستلزمات",b:44500,s:55600,q:4,exp:"2028-01-01"},
+{n:"Infusion Set",c:"مستلزمات",b:1150,s:1500,q:20,exp:"2028-01-01"}
+];
+let items=JSON.parse(localStorage.getItem('ph_items')||'null')||JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+let sales=JSON.parse(localStorage.getItem('ph_sales')||'[]');
+let cart=[]; let settings=JSON.parse(localStorage.getItem('ph_set')||'{"name":"صيدليتي","phone":""}');
+let deferredPrompt=null;
+function save(){localStorage.setItem('ph_items',JSON.stringify(items));localStorage.setItem('ph_sales',JSON.stringify(sales));localStorage.setItem('ph_set',JSON.stringify(settings));}
+function fmt(n){return n.toLocaleString('en-US')+' ج'}
+function show(id,btn){document.querySelectorAll('.wrap>div').forEach(d=>d.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');if(id=='inv')renderInv('');if(id=='rep')renderRep();if(id=='debts')renderDebts();renderDash();}
+function renderDash(){let today=new Date().toISOString().slice(0,10);let t=sales.filter(s=>s.date==today);let sumT=t.reduce((a,s)=>a+s.total,0);let sumA=sales.reduce((a,s)=>a+s.total,0);let qty=items.reduce((a,i)=>a+i.q,0);let low=items.filter(i=>i.q<=5).length;document.getElementById('dToday').textContent=fmt(sumT);document.getElementById('dTodayN').textContent=t.length+' فاتورة';document.getElementById('dAll').textContent=fmt(sumA);document.getElementById('dItems').textContent=items.length;document.getElementById('dQty').textContent=qty+' علبة';document.getElementById('dLow').textContent=low+' صنف';document.getElementById('phName').textContent='💊 '+(settings.name||'صيدليتي');let lowHtml=items.filter(i=>i.q<=5).map(i=>`<div>⚠️ ${i.n} - المتبقي ${i.q}</div>`).join('')||'✅ المخزون كويس';document.getElementById('lowList').innerHTML=lowHtml;let cnt={};sales.forEach(s=>s.items.forEach(it=>cnt[it.n]=(cnt[it.n]||0)+it.qty));let top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>`<div>• ${e[0]} - ${e[1]} علبة</div>`).join('')||'لا توجد مبيعات بعد';document.getElementById('topList').innerHTML=top;}
+function fillCats(){let cats=[...new Set(items.map(i=>i.c))];document.getElementById('catFilter').innerHTML='<option value="">كل التصنيفات</option>'+cats.map(c=>`<option>${c}</option>`).join('');}
+function renderSale(){let q=(document.getElementById('search').value||'').toLowerCase();let cf=document.getElementById('catFilter').value;let list=items.filter(i=>(i.n.toLowerCase().includes(q))&&(!cf||i.c==cf));document.getElementById('saleList').innerHTML=list.map((it,idx)=>{let real=items.indexOf(it);return `<div class="item"><div><b>${it.n}</b><br><span class="cat">${it.c}</span> - <span class="${it.q<=5?'low':''}">متوفر: ${it.q}</span></div><div style="text-align:left"><b>${fmt(it.s)}</b><br><button class="btn2" onclick="addToCart(${real})">+ أضف</button></div></div>`}).join('')||'لا توجد نتائج';}
+function addToCart(idx){let f=cart.find(c=>c.idx==idx);if(f){if(f.qty<items[idx].q)f.qty++;else alert('الكمية في المخزون انتهت');}else{if(items[idx].q>0)cart.push({idx,qty:1});else alert('الصنف غير متوفر');}renderCart();}
+function renderCart(){let h=cart.map(c=>{let it=items[c.idx];return `<div class="item"><div><b>${it.n}</b><br>${fmt(it.s)} × ${c.qty}</div><div><button class="btnD" onclick="rmCart(${c.idx})">حذف</button></div></div>`}).join('')||'السلة فارغة';document.getElementById('cart').innerHTML=h;let tot=cart.reduce((a,c)=>a+items[c.idx].s*c.qty,0);document.getElementById('total').textContent='الإجمالي: '+fmt(tot);}
+function rmCart(idx){cart=cart.filter(c=>c.idx!=idx);renderCart();}
+function clearCart(){cart=[];renderCart();}
+function checkout(){if(!cart.length)return alert('السلة فارغة');let tot=cart.reduce((a,c)=>a+items[c.idx].s*c.qty,0);let cust=document.getElementById('custName').value||'زبون نقدي';let pay=document.getElementById('payType').value;let inv={date:new Date().toISOString().slice(0,10),time:new Date().toLocaleTimeString('ar-EG'),cust,pay,total:tot,items:cart.map(c=>({n:items[c.idx].n,qty:c.qty,price:items[c.idx].s}))};cart.forEach(c=>items[c.idx].q-=c.qty);sales.unshift(inv);cart=[];save();renderCart();renderDash();alert('تم البيع بنجاح ✅\nالإجمالي: '+fmt(tot));window.print();}
+function renderInv(q){let list=items.filter(i=>!q||i.n.toLowerCase().includes(q.toLowerCase()));document.getElementById('invBody').innerHTML=list.map(it=>{let idx=items.indexOf(it);return `<tr><td><b>${it.n}</b></td><td>${it.c}</td><td>${fmt(it.b)}</td><td>${fmt(it.s)}</td><td class="${it.q<=5?'low':''}">${it.q}</td><td><button class="btnD" onclick="delItem(${idx})">حذف</button></td></tr>`}).join('');}
+function delItem(i){if(confirm('تحذف '+items[i].n+' ؟')){items.splice(i,1);save();renderInv('');renderDash();}}
+function addDrug(){let n=document.getElementById('nName').value,c=document.getElementById('nCat').value||'أخرى',b=+document.getElementById('nBuy').value,s=+document.getElementById('nSell').value,q=+document.getElementById('nQty').value,exp=document.getElementById('nExp').value||'2027-12-31';if(!n||!s)return alert('اكتب اسم الدواء وسعر البيع');items.unshift({n,c,b,s,q,exp});save();alert('تمت الإضافة ✅');renderInv('');show('inv');}
+function renderDebts(){let d=sales.filter(s=>s.pay=='دين');document.getElementById('debtList').innerHTML=d.map(s=>`<div class="item"><div><b>${s.cust}</b><br>${s.date} - ${s.time}</div><b>${fmt(s.total)}</b></div>`).join('')||'لا توجد ديون ✅';}
+function renderRep(){document.getElementById('repList').innerHTML=sales.slice(0,50).map(s=>`<div class="item"><div><b>${s.cust}</b> - ${s.pay}<br>${s.date} ${s.time}<br><small>${s.items.map(i=>i.n+' ×'+i.qty).join(' ، ')}</small></div><b>${fmt(s.total)}</b></div>`).join('')||'لا توجد فواتير';}
+function saveSet(){settings.name=document.getElementById('sName').value||settings.name;settings.phone=document.getElementById('sPhone').value||settings.phone;save();renderDash();alert('تم حفظ الاسم الجديد ✅');}
+function resetAll(){if(confirm('متأكد؟ حيرجع المخزون الأصلي ويمسح المبيعات')){localStorage.clear();location.reload();}}
+
+function exportBackup(){
+  const data={app:"saydaliti-pos",exportedAt:new Date().toISOString(),items,sales,settings};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="saydaliti-backup-"+new Date().toISOString().slice(0,10)+".json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importBackup(ev){
+  const file=ev.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!Array.isArray(data.items)||!Array.isArray(data.sales))return alert("ملف النسخة الاحتياطية غير صالح");
+      if(!confirm("سيتم استبدال البيانات الحالية بالنسخة الاحتياطية، هل أنت متأكد؟"))return;
+      items=data.items;
+      sales=data.sales;
+      settings=data.settings||settings;
+      save();
+      fillCats();renderSale();renderInv('');renderDebts();renderRep();renderDash();
+      alert("تمت استعادة النسخة الاحتياطية بنجاح ✅");
+    }catch(e){
+      alert("تعذر قراءة الملف، تأكد أنه ملف JSON صحيح");
+    }
+    ev.target.value="";
+  };
+  reader.readAsText(file);
+}
+
+window.addEventListener("beforeinstallprompt",(e)=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  document.getElementById("installBtn").classList.remove("hidden");
+});
+
+async function installPWA(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt=null;
+  document.getElementById("installBtn").classList.add("hidden");
+}
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+}
+
+document.getElementById('today').textContent=new Date().toLocaleDateString('ar-EG');setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString('ar-EG'),1000);
+fillCats();renderSale();renderDash();renderInv('');
+</script>
+</body>
+</html>
