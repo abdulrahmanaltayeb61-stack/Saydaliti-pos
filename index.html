@@ -59,12 +59,10 @@ th{background:var(--primary);color:#fff}
 .unit-btn.active{background:#0284c7;color:#fff;border-color:#0284c7}
 .link-btn{background:none;border:0;color:#0369a1;font-weight:800;font-size:15px;padding:0;text-decoration:underline}
 
-/* نافذة معاينة الفاتورة */
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:50;overflow:auto}
 .modal.open{display:flex}
 .modal-box{background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:14px;box-shadow:0 12px 30px rgba(0,0,0,.22)}
 
-/* تصميم الفاتورة المستوحى من الصورة بألوان زرقاء طبية هادئة */
 .inv-sheet{
   background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 45%,#f0f9ff 100%);
   border:2px solid #7dd3fc;
@@ -308,7 +306,6 @@ th{background:var(--primary);color:#fff}
 
 </div>
 
-<!-- نافذة عرض وطباعة الفاتورة -->
 <div id="invModal" class="modal" onclick="if(event.target===this)closeInvModal()">
   <div class="modal-box">
     <div id="invPrintArea"></div>
@@ -411,7 +408,7 @@ const DEFAULT_ITEMS=[
 {n:"Pantam 40 mg Inj",c:"معدة / هضم",s:6100,stripsPerBox:1,q:20,exp:"2027-03-01"},
 {n:"Omefiz 20 mg",c:"معدة / هضم",s:5500,stripsPerBox:10,q:30,exp:"2027-06-01"},
 {n:"Esomez 20 mg",c:"معدة / هضم",s:10800,stripsPerBox:10,q:20,exp:"2027-06-01"},
-{n:"Esomez 40 mg",c:"معدة / هضم",s:12800,stripsPerBox:10,q:20,exp:"2027-06-01"},
+{n:"Esomez 40 mg",c:"مضاد حيوي",s:12800,stripsPerBox:10,q:20,exp:"2027-06-01"},
 {n:"Amigel Chewable",c:"معدة / هضم",s:41200,stripsPerBox:10,q:10,exp:"2027-06-01"},
 {n:"Amigel Tab 500",c:"معدة / هضم",s:29400,stripsPerBox:10,q:10,exp:"2027-06-01"},
 {n:"Mucogel Syrup",c:"معدة / هضم",s:13500,stripsPerBox:1,q:15,exp:"2027-04-01"},
@@ -476,4 +473,284 @@ let deferredPrompt = null;
 
 function save(){
   localStorage.setItem('ph_items',JSON.stringify(items));
-  localStorage.setItem('ph_sales
+  localStorage.setItem('ph_sales',JSON.stringify(sales));
+  localStorage.setItem('ph_bank',JSON.stringify(bankTx));
+  localStorage.setItem('ph_set',JSON.stringify(settings));
+}
+
+function fmt(n){return Math.round(Number(n||0)).toLocaleString('en-US')+' ج'}
+function todayISO(){return new Date().toISOString().slice(0,10)}
+
+function show(id,btn){
+  document.querySelectorAll('.wrap>div').forEach(d=>d.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
+  if(btn)btn.classList.add('on');
+  if(id==='inv')renderInv('');
+  if(id==='rep')renderRep();
+  if(id==='debts')renderDebts();
+  if(id==='sale')renderSale();
+  renderDash();
+}
+
+function fillCategoriesUI(){
+  const sel=document.getElementById('nCat');
+  sel.innerHTML=CATEGORIES.map(c=>`<option value="${c}">${c}</option>`).join('');
+  const wrap=document.getElementById('catButtons');
+  wrap.innerHTML=CATEGORIES.map(c=>{
+    const act=selectedCat===c?'active':'';
+    return `<button type="button" class="cat-pill ${act}" onclick="selectCategory('${c}')">${c}</button>`;
+  }).join('');
+}
+
+function selectCategory(cat){
+  selectedCat = selectedCat===cat ? '' : cat;
+  fillCategoriesUI();
+  renderSale();
+}
+
+function stockTotalValue(){
+  return items.reduce((sum,it)=>sum+(Number(it.s||0)*Number(it.q||0)),0);
+}
+
+function setTopPeriod(p,btn){
+  topPeriod=p;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  renderTopSales();
+}
+
+function renderTopSales(){
+  const now=new Date();
+  const daysLimit = topPeriod==='day'?1 : topPeriod==='week'?7 : 30;
+  const minDate=new Date(now.getTime() - daysLimit*24*60*60*1000).toISOString().slice(0,10);
+  const filtered=sales.filter(s=>s.date>=minDate);
+  const cnt={};
+  filtered.forEach(s=>s.items.forEach(it=>{
+    cnt[it.n]=(cnt[it.n]||0)+Number(it.qtyBoxes||it.qty||1);
+  }));
+  const rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById('topList').innerHTML = rows.length
+    ? rows.map(e=>`<div style="padding:4px 0">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('')
+    : 'لا توجد مبيعات في هذه الفترة';
+}
+
+function renderDash(){
+  const td=todayISO();
+  const t=sales.filter(s=>s.date===td);
+  const sumT=t.reduce((a,s)=>a+s.total,0);
+  const sumA=sales.reduce((a,s)=>a+s.total,0);
+  const qty=items.reduce((a,i)=>a+Number(i.q||0),0);
+  const low=items.filter(i=>Number(i.q)<=5).length;
+  const stockVal=stockTotalValue();
+
+  document.getElementById('dToday').textContent=fmt(sumT);
+  document.getElementById('dTodayN').textContent=t.length+' فاتورة';
+  document.getElementById('dStockVal').textContent=fmt(stockVal);
+  document.getElementById('dAll').textContent=fmt(sumA);
+  document.getElementById('dItems').textContent=items.length+' صنف';
+  document.getElementById('dQty').textContent=qty.toFixed(1).replace(/\.0$/,'')+' علبة';
+  document.getElementById('dLow').textContent=low+' صنف';
+
+  document.getElementById('phName').textContent='💊 '+(settings.name||'صيدليتي');
+  document.getElementById('phAya').textContent=settings.aya||'﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾';
+
+  const lowHtml=items.filter(i=>Number(i.q)<=5).map(i=>`<div>⚠️ ${i.n} - المتبقي ${i.q}</div>`).join('')||'✅ المخزون جيد';
+  document.getElementById('lowList').innerHTML=lowHtml;
+  renderTopSales();
+}
+
+function getStripPrice(it){
+  const spb=Number(it.stripsPerBox||10);
+  if(spb<=1)return Number(it.s||0);
+  return Math.round(Number(it.s||0)/spb);
+}
+
+function renderSale(){
+  const q=(document.getElementById('search').value||'').trim().toLowerCase();
+  const listEl=document.getElementById('saleList');
+  if(!q && !selectedCat){
+    listEl.innerHTML='<div style="text-align:center;color:#0369a1;padding:12px;background:#f0f9ff;border-radius:10px">اختر نوعاً من الأعلى أو اكتب اسم الدواء لعرض القائمة</div>';
+    return;
+  }
+  const matches=items.filter(it=>{
+    const okCat=!selectedCat || it.c===selectedCat;
+    const okQ=!q || it.n.toLowerCase().includes(q);
+    return okCat && okQ;
+  });
+
+  listEl.innerHTML = matches.length ? matches.map(it=>{
+    const idx=items.indexOf(it);
+    const spb=Number(it.stripsPerBox||10);
+    const stripPrice=getStripPrice(it);
+    return `
+      <div class="item" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <b>${it.n}</b><br>
+            <span class="cat">${it.c}</span> • <span class="${it.q<=5?'low':''}">متوفر: ${it.q} علبة</span>
+          </div>
+          <div style="text-align:left">
+            <b>علبة: ${fmt(it.s)}</b><br>
+            ${spb>1 ? `<small style="color:#0369a1">شريط: ${fmt(stripPrice)}</small>` : ''}
+          </div>
+        </div>
+        <div class="unit-bar">
+          <button type="button" class="btn2" onclick="addSaleItem(${idx},'box',1)">+ 1 علبة</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',1)">1 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',2)">2 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',3)">3 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',4)">4 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',5)">5 شريط</button>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div style="text-align:center;color:#64748b;padding:10px">لا توجد أدوية مطابقة</div>';
+}
+
+function addSaleItem(idx, mode, count){
+  const it=items[idx];
+  if(!it || Number(it.q)<=0)return alert('الصنف غير متوفر في المخزون');
+  const spb=Number(it.stripsPerBox||10);
+  const qtyBoxes = mode==='box' ? Number(count) : (spb>1 ? Number(count)/spb : Number(count));
+  const unitPrice = mode==='box' ? Number(it.s) : getStripPrice(it);
+  const unitLabel = mode==='box' ? 'علبة' : 'شريط';
+
+  const existing=cart.find(c=>c.idx===idx && c.mode===mode);
+  const currentInCartBoxes=cart.filter(c=>c.idx===idx).reduce((s,c)=>s+c.qtyBoxes,0);
+  if(currentInCartBoxes + qtyBoxes > Number(it.q)+0.0001){
+    return alert('الكمية المطلوبة أكبر من المتوفر في المخزون');
+  }
+
+  if(existing){
+    existing.count += count;
+    existing.qtyBoxes += qtyBoxes;
+    existing.lineTotal = Math.round(existing.count * existing.unitPrice);
+  }else{
+    cart.push({
+      idx,
+      name:it.n,
+      mode,
+      unitLabel,
+      count,
+      unitPrice,
+      qtyBoxes,
+      lineTotal:Math.round(count * unitPrice)
+    });
+  }
+  renderCart();
+}
+
+function renderCart(){
+  const el=document.getElementById('cart');
+  if(!cart.length){
+    el.innerHTML='<div style="color:#64748b;padding:8px">السلة فارغة</div>';
+    document.getElementById('total').textContent='الإجمالي: 0 ج';
+    return;
+  }
+  el.innerHTML=cart.map((c,i)=>`
+    <div class="item">
+      <div>
+        <b>${c.name}</b> <span class="cat">[${c.count} ${c.unitLabel}]</span><br>
+        <small>${fmt(c.unitPrice)} × ${c.count} = <b>${fmt(c.lineTotal)}</b></small>
+      </div>
+      <button type="button" class="btnD" onclick="rmCart(${i})">حذف</button>
+    </div>
+  `).join('');
+  const tot=cart.reduce((s,c)=>s+c.lineTotal,0);
+  document.getElementById('total').textContent='الإجمالي: '+fmt(tot);
+}
+
+function rmCart(i){cart.splice(i,1);renderCart();}
+function clearCart(){cart=[];renderCart();}
+
+function checkout(){
+  if(!cart.length)return alert('السلة فارغة');
+  const pay=document.getElementById('payType').value;
+  const cust=(document.getElementById('custName').value||'').trim() || (pay==='دين'?'زبون آجل':'زبون نقدي');
+  const phone=(document.getElementById('custPhone').value||'').trim();
+  if(pay==='دين' && !phone){
+    if(!confirm('لم تدخل رقم هاتف للزبون في معاملة الدين، هل تريد الاستمرار؟'))return;
+  }
+  const tot=cart.reduce((s,c)=>s+c.lineTotal,0);
+  const invNo='INV-'+String(sales.length+101).padStart(4,'0');
+  const inv={
+    id:invNo,
+    date:todayISO(),
+    time:new Date().toLocaleTimeString('ar-EG'),
+    cust,
+    phone,
+    pay,
+    total:tot,
+    items:cart.map(c=>({
+      n:c.name,
+      unit:c.unitLabel,
+      qty:c.count,
+      price:c.unitPrice,
+      lineTotal:c.lineTotal,
+      qtyBoxes:c.qtyBoxes
+    }))
+  };
+
+  cart.forEach(c=>{
+    items[c.idx].q = Math.max(0, Number((Number(items[c.idx].q) - c.qtyBoxes).toFixed(3)));
+  });
+
+  sales.unshift(inv);
+  cart=[];
+  document.getElementById('custName').value='';
+  document.getElementById('custPhone').value='';
+  save();
+  renderCart();
+  renderSale();
+  renderInv('');
+  renderDash();
+  openSalesInvoice(0);
+}
+
+function renderInv(q){
+  document.getElementById('invTotalValue').textContent=fmt(stockTotalValue());
+  const term=(q||'').toLowerCase();
+  const list=items.filter(i=>!term || i.n.toLowerCase().includes(term) || i.c.toLowerCase().includes(term));
+  document.getElementById('invBody').innerHTML=list.map(it=>{
+    const idx=items.indexOf(it);
+    return `
+      <tr>
+        <td><b>${it.n}</b></td>
+        <td>${it.c}</td>
+        <td>${fmt(it.s)}</td>
+        <td class="${Number(it.q)<=5?'low':''}">${it.q}</td>
+        <td>
+          <button type="button" class="btn2" onclick="startEditDrug(${idx})">تعديل</button>
+          <button type="button" class="btnD" onclick="delItem(${idx})">حذف</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function startEditDrug(idx){
+  editingIdx=idx;
+  const it=items[idx];
+  document.getElementById('editDrugName').textContent=it.n;
+  document.getElementById('editPrice').value=it.s;
+  document.getElementById('editQty').value=it.q;
+  document.getElementById('editBox').classList.remove('hidden');
+  document.getElementById('editBox').scrollIntoView({behavior:'smooth'});
+}
+
+function cancelEditDrug(){
+  editingIdx=null;
+  document.getElementById('editBox').classList.add('hidden');
+}
+
+function saveEditDrug(){
+  if(editingIdx===null)return;
+  const newPrice=Number(document.getElementById('editPrice').value);
+  const newQty=Number(document.getElementById('editQty').value);
+  if(!(newPrice>0) || isNaN(newQty) || newQty<0)return alert('أدخل سعراً وكمية صحيحة');
+  items[editingIdx].s=newPrice;
+  items[editingIdx].q=newQty;
+  save();
+  cancelEditDrug();
+  
