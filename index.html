@@ -24,7 +24,6 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 36px; }
 
-    /* الهيدر العلوي */
     .topbar {
       background: linear-gradient(135deg, #0284c7, #0369a1);
       color: #fff;
@@ -44,7 +43,6 @@
     .brand-box .ayah { font-size: 11px; color: #bae6fd; margin: 2px 0; }
     .brand-box .sub { font-size: 10px; color: #e0f2fe; opacity: 0.9; }
 
-    /* شريط التنقل الأفقي بدون قائمة جانبية عالقة */
     .nav-tabs {
       display: flex;
       gap: 8px;
@@ -70,7 +68,6 @@
 
     .container { max-width: 720px; margin: 0 auto; padding: 12px; }
 
-    /* بطاقة التنبيه اليومي */
     .alert-card {
       background: var(--warn-bg);
       border: 1.5px solid var(--warn-border);
@@ -147,7 +144,6 @@
     .admin-only { display: none; border: 1.5px dashed #0284c7; background: #f0f9ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
     body.is-admin .admin-only { display: block; }
 
-    /* نافذة الترحيب وربط Google Drive عند أول تشغيل */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
@@ -163,7 +159,6 @@
 </head>
 <body>
 
-  <!-- الشريط العلوي -->
   <header class="topbar">
     <div class="clock-box">
       <div id="liveDate">--/--/----</div>
@@ -176,7 +171,6 @@
     </div>
   </header>
 
-  <!-- تبويبات التنقل -->
   <nav class="nav-tabs" id="navTabs">
     <button class="tab-btn active" data-tab="dashboard">📊 لوحة التحكم</button>
     <button class="tab-btn" data-tab="sales">🛒 بيع</button>
@@ -189,7 +183,6 @@
   </nav>
 
   <main class="container">
-    <!-- تنبيه النسخة اليومية والرسالة التلقائية -->
     <div class="alert-card">
       <p id="dailyBannerText">النسخة اليومية جاهزة – تم توليد وحفظ تقرير اليوم الشامل (المبيعات، الديون، الشركات، بنكك، والمخزون).</p>
       <div class="alert-actions">
@@ -198,7 +191,6 @@
       </div>
     </div>
 
-    <!-- 1. لوحة التحكم -->
     <section id="sec-dashboard" class="section active">
       <div class="card">
         <h2>ملخص اليوم</h2>
@@ -216,7 +208,6 @@
       </div>
     </section>
 
-    <!-- 2. البيع -->
     <section id="sec-sales" class="section">
       <div class="card">
         <h2>🛒 تسجيل فاتورة بيع</h2>
@@ -253,7 +244,6 @@
       </div>
     </section>
 
-    <!-- 3. المخزون -->
     <section id="sec-inventory" class="section">
       <div class="card">
         <h2>📦 إضافة / تحديث صنف بالمخزون</h2>
@@ -279,7 +269,6 @@
       </div>
     </section>
 
-    <!-- 4. ديون الزبائن (مع زر الحذف) -->
     <section id="sec-debts" class="section">
       <div class="card">
         <h2>📒 إضافة دين زبون</h2>
@@ -306,7 +295,6 @@
       </div>
     </section>
 
-    <!-- 5. مديونيات الشركات -->
     <section id="sec-companies" class="section">
       <div class="card">
         <h2>🏢 إضافة مديونية شركة / مورد</h2>
@@ -322,7 +310,6 @@
       </div>
     </section>
 
-    <!-- 6. بنكك -->
     <section id="sec-bankak" class="section">
       <div class="card">
         <h2>💳 تسجيل معاملة بنكك مستقلة</h2>
@@ -346,7 +333,6 @@
       </div>
     </section>
 
-    <!-- 7. الفواتير والتقارير -->
     <section id="sec-reports" class="section">
       <div class="card">
         <h2>🧾 فواتير المبيعات</h2>
@@ -358,7 +344,6 @@
       </div>
     </section>
 
-    <!-- 8. الإعدادات + صلاحيات الآدمن -->
     <section id="sec-settings" class="section">
       <div class="card">
         <h2>
@@ -384,571 +369,4 @@
         <label>✍️ التوقيع (يظهر أسفل الفواتير والتقارير)</label>
         <input id="setSignature" placeholder="توقيع المدير / الصيدلي المسؤول" />
 
-        <label>معرّف هذه النسخة (Client ID / Username)</label>
-        <input id="setClientId" placeholder="مثال: client_01" />
-
-        <!-- قسم خاص بالآدمن فقط (مخفي عن العميل) -->
-        <div class="admin-only" id="adminPanel">
-          <div style="font-weight:800;color:#0369a1;margin-bottom:8px;">🛡️ لوحة تحكم الآدمن المتقدمة</div>
-
-          <label>رابط Google Apps Script العام (مخفي عن العميل):</label>
-          <input id="setScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-
-          <label>تغيير رمز مرور الآدمن (PIN):</label>
-          <input id="setAdminPin" type="password" placeholder="1234" />
-
-          <hr style="border:none;border-top:1px solid #bae6fd;margin:14px 0;" />
-
-          <label>🎯 نشر هذه الإعدادات لنسخة عميل محددة (أدخل Username أو ID العميل):</label>
-          <input id="targetClientInput" placeholder="مثال: client_02" />
-          <button class="btn btn-success" style="width:100%;margin-top:8px;" onclick="publishSettingsToClient()">
-            🚀 نشر وتحديث إعدادات العميل المستهدف
-          </button>
-        </div>
-
-        <button class="btn btn-primary" onclick="saveSettings()">💾 حفظ الإعدادات</button>
-        <button class="btn btn-dark" style="width:100%;margin-top:8px;" onclick="pullRemoteConfig(true)">
-          🔄 جلب تحديثات الإعدادات من الآدمن
-        </button>
-      </div>
-
-      <div class="card">
-        <h2>💾 نسخ احتياطي واستعادة (JSON)</h2>
-        <div class="grid-2">
-          <button class="btn btn-primary" style="margin:0;" onclick="exportBackupJson()">⬇️ تحميل نسخة JSON</button>
-          <button class="btn btn-dark" style="margin:0;" onclick="document.getElementById('importJsonInput').click()">⬆️ استعادة JSON</button>
-          <input type="file" id="importJsonInput" accept=".json" style="display:none;" onchange="importBackupJson(event)" />
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- نافذة ربط Google Drive عند تشغيل التطبيق لأول مرة -->
-  <div class="modal-backdrop" id="firstRunModal">
-    <div class="modal-box">
-      <img src="./icon-192.png" alt="صيدليتي" style="width:72px;height:72px;border-radius:16px;" />
-      <h3>مرحباً بك في صيدليتي</h3>
-      <p>
-        لتفعيل النسخ الاحتياطي التلقائي وإرسال التقارير اليومية إلى <strong>Google Drive</strong>، يرجى إدخال معرّف الصيدلية (Username) وتأكيد ربط السحابة الآن.
-      </p>
-      <input id="firstRunClientId" placeholder="اسم المستخدم أو رمز الصيدلية (مثال: ph_ahmed)" style="margin-bottom:10px;" />
-      <input id="firstRunAlertPhone" placeholder="رقم هاتف التنبيهات (مثال: 2499xxxxxxxx)" style="margin-bottom:12px;" />
-      <button class="btn btn-primary" style="margin-top:0;" onclick="confirmFirstRunDrive()">✅ تأكيد وتفعيل الربط الآن</button>
-      <button class="btn btn-dark" style="width:100%;margin-top:8px;" onclick="skipFirstRunDrive()">تخطي مؤقتاً</button>
-    </div>
-  </div>
-
-  <script>
-    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxUnC46F5PXHGeVYuaDpGom28LSokDKXXPRYy-6HwdPlCC8J4CeW1jn1Qd4-bPJYYmFRw/exec";
-
-    const STORAGE_KEY = "saydaliti_pos_data_v3";
-    let isAdmin = false;
-
-    const defaultState = {
-      settings: {
-        pharmacyName: "صيدليتي",
-        pharmacyPhone: "",
-        alertPhone: "",
-        address: "ام درمان",
-        ayah: "﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾",
-        signature: "",
-        clientId: "client_01",
-        scriptUrl: DEFAULT_SCRIPT_URL,
-        adminPin: "1234",
-        driveLinked: false,
-        firstRunDone: false
-      },
-      inventory: [
-        { id: 1, name: "Aminidazol 500 mg", qty: 2, price: 3500, expiry: "2027-01-01" },
-        { id: 2, name: "Paramol 500 mg", qty: 3, price: 1210, expiry: "2027-03-01" }
-      ],
-      sales: [],
-      debts: [],
-      companies: [],
-      bankak: []
-    };
-
-    let state = loadState();
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(defaultState);
-        const parsed = JSON.parse(raw);
-        return {
-          ...structuredClone(defaultState),
-          ...parsed,
-          settings: { ...defaultState.settings, ...(parsed.settings || {}) }
-        };
-      } catch (e) {
-        return structuredClone(defaultState);
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-    }
-
-    function updateClock() {
-      const now = new Date();
-      document.getElementById("liveDate").textContent = now.toLocaleDateString("ar-SD");
-      document.getElementById("liveTime").textContent = now.toLocaleTimeString("ar-SD");
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("sec-" + btn.dataset.tab).classList.add("active");
-      });
-    });
-
-    function toggleAdminLogin() {
-      if (isAdmin) {
-        isAdmin = false;
-        document.body.classList.remove("is-admin");
-        document.getElementById("adminToggleBtn").textContent = "🔐 دخول آدمن";
-        alert("تم الخروج من وضع الآدمن.");
-        return;
-      }
-      const pin = prompt("أدخل رمز مرور الآدمن:");
-      if (pin === (state.settings.adminPin || "1234")) {
-        isAdmin = true;
-        document.body.classList.add("is-admin");
-        document.getElementById("adminToggleBtn").textContent = "🔓 خروج آدمن";
-        alert("تم تفعيل صلاحيات الآدمن الكاملة.");
-      } else if (pin !== null) {
-        alert("رمز المرور غير صحيح.");
-      }
-    }
-
-    function checkFirstRun() {
-      if (!state.settings.firstRunDone) {
-        document.getElementById("firstRunClientId").value = state.settings.clientId || "";
-        document.getElementById("firstRunAlertPhone").value = state.settings.alertPhone || "";
-        document.getElementById("firstRunModal").classList.add("open");
-      }
-    }
-
-    function confirmFirstRunDrive() {
-      const cid = document.getElementById("firstRunClientId").value.trim();
-      const phone = document.getElementById("firstRunAlertPhone").value.trim();
-      if (cid) state.settings.clientId = cid;
-      if (phone) state.settings.alertPhone = phone;
-      state.settings.driveLinked = true;
-      state.settings.firstRunDone = true;
-      saveState();
-      document.getElementById("firstRunModal").classList.remove("open");
-
-      const scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      if (scriptUrl) {
-        window.open(scriptUrl, "_blank");
-        syncReportToDrive(false);
-      }
-      alert("تم تفعيل ربط Google Drive وحفظ بيانات الصيدلية بنجاح.");
-    }
-
-    function skipFirstRunDrive() {
-      state.settings.firstRunDone = true;
-      saveState();
-      document.getElementById("firstRunModal").classList.remove("open");
-    }
-
-    function buildDailySummaryText() {
-      const today = new Date().toISOString().slice(0, 10);
-      const totalSales = state.sales.reduce((s, x) => s + Number(x.total || 0), 0);
-      const totalDebts = state.debts.reduce((s, x) => s + Number(x.amount || 0), 0);
-      const totalBankak = state.bankak.reduce((s, x) => s + Number(x.amount || 0), 0);
-      const sig = state.settings.signature ? `\nالتوقيع: ${state.settings.signature}` : "";
-      return (
-        `تقرير ${state.settings.pharmacyName} (${today})\n` +
-        `المبيعات: ${totalSales} ج\n` +
-        `ديون الزبائن: ${totalDebts} ج\n` +
-        `معاملات بنكك: ${totalBankak} ج` +
-        sig
-      );
-    }
-
-    function sendDailySmsAlert() {
-      const phone = (state.settings.alertPhone || "").trim();
-      if (!phone) {
-        alert("يرجى إدخال رقم هاتف التنبيهات في الإعدادات أولاً.");
-        return;
-      }
-      const body = encodeURIComponent(buildDailySummaryText());
-      const sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?";
-      window.location.href = `sms:${phone}${sep}body=${body}`;
-    }
-
-    async function syncReportToDrive(showMsg) {
-      const scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      if (!scriptUrl) {
-        if (showMsg) alert("رابط السكربت العام غير مضبوط.");
-        return;
-      }
-      try {
-        const payload = {
-          action: "upload_report",
-          clientId: state.settings.clientId || "default",
-          date: new Date().toISOString().slice(0, 10),
-          pharmacy: state.settings.pharmacyName,
-          signature: state.settings.signature,
-          summary: buildDailySummaryText(),
-          data: {
-            sales: state.sales,
-            debts: state.debts,
-            companies: state.companies,
-            bankak: state.bankak,
-            inventory: state.inventory
-          }
-        };
-        await fetch(scriptUrl, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (showMsg) alert("تم إرسال التقرير اليومي إلى Google Drive بنجاح.");
-      } catch (e) {
-        if (showMsg) alert("تعذر الاتصال بالسحابة حالياً، البيانات محفوظة محلياً.");
-      }
-    }
-
-    async function publishSettingsToClient() {
-      if (!isAdmin) return;
-      const targetId = document.getElementById("targetClientInput").value.trim();
-      if (!targetId) {
-        alert("أدخل Username أو ID العميل المستهدف أولاً.");
-        return;
-      }
-      saveSettings(true);
-      const scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      if (!scriptUrl) {
-        alert("رابط Google Apps Script غير مضبوط.");
-        return;
-      }
-      try {
-        await fetch(scriptUrl, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "publish_config",
-            targetClientId: targetId,
-            settings: {
-              pharmacyName: state.settings.pharmacyName,
-              pharmacyPhone: state.settings.pharmacyPhone,
-              alertPhone: state.settings.alertPhone,
-              address: state.settings.address,
-              ayah: state.settings.ayah,
-              signature: state.settings.signature,
-              scriptUrl: scriptUrl
-            }
-          })
-        });
-        alert(`تم نشر الإعدادات للعميل (${targetId}) بنجاح. ستُطبّق لديه عند التحديث.`);
-      } catch (e) {
-        alert("حدث خطأ أثناء نشر الإعدادات.");
-      }
-    }
-
-    async function pullRemoteConfig(showMsg) {
-      const scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      const cid = (state.settings.clientId || "").trim();
-      if (!cid || !scriptUrl) {
-        if (showMsg) alert("تأكد من ضبط معرّف النسخة ورابط السكربت.");
-        return;
-      }
-      try {
-        const res = await fetch(`${scriptUrl}?action=get_config&clientId=${encodeURIComponent(cid)}`);
-        const json = await res.json();
-        if (json.ok && json.config) {
-          state.settings = { ...state.settings, ...json.config };
-          saveState();
-          if (showMsg) alert("تم تحديث إعدادات هذه النسخة من الآدمن بنجاح.");
-        } else if (showMsg) {
-          alert("لا توجد إعدادات جديدة موجهة لهذا المعرّف حالياً.");
-        }
-      } catch (e) {
-        if (showMsg) alert("تعذر جلب التحديثات عن بُعد حالياً.");
-      }
-    }
-
-    function addSale() {
-      const name = document.getElementById("saleMedName").value.trim();
-      const qty = Number(document.getElementById("saleQty").value || 1);
-      const price = Number(document.getElementById("salePrice").value || 0);
-      const payType = document.getElementById("salePayType").value;
-      const customer = document.getElementById("saleCustomer").value.trim() || "زبون نقدي";
-      const phone = document.getElementById("salePhone").value.trim();
-
-      if (!name || qty <= 0) return alert("أدخل اسم الدواء والكمية.");
-      if (payType === "دين" && customer === "زبون نقدي") return alert("أدخل اسم الزبون لتسجيل الدين.");
-
-      const total = qty * price;
-      const inv = state.inventory.find((i) => i.name.toLowerCase() === name.toLowerCase());
-      if (inv) inv.qty = Math.max(0, Number(inv.qty) - qty);
-
-      const invCode = "INV-" + String(state.sales.length + 101);
-      state.sales.unshift({
-        id: Date.now(),
-        code: invCode,
-        name,
-        qty,
-        total,
-        payType,
-        customer,
-        phone,
-        date: new Date().toLocaleString("ar-SD")
-      });
-
-      if (payType === "دين") {
-        state.debts.unshift({
-          id: Date.now() + 1,
-          customer,
-          amount: total,
-          phone,
-          note: `${name} × ${qty} (${invCode})`,
-          date: new Date().toLocaleDateString("ar-SD")
-        });
-      }
-
-      document.getElementById("saleMedName").value = "";
-      document.getElementById("salePrice").value = "";
-      document.getElementById("saleCustomer").value = "";
-      document.getElementById("salePhone").value = "";
-      saveState();
-      alert("تم تسجيل الفاتورة بنجاح.");
-    }
-
-    function saveInventoryItem() {
-      const name = document.getElementById("invName").value.trim();
-      const qty = Number(document.getElementById("invQty").value || 0);
-      const price = Number(document.getElementById("invPrice").value || 0);
-      const expiry = document.getElementById("invExpiry").value;
-      if (!name) return alert("أدخل اسم الدواء.");
-
-      const existing = state.inventory.find((i) => i.name.toLowerCase() === name.toLowerCase());
-      if (existing) {
-        existing.qty = qty;
-        existing.price = price;
-        existing.expiry = expiry;
-      } else {
-        state.inventory.unshift({ id: Date.now(), name, qty, price, expiry });
-      }
-      document.getElementById("invName").value = "";
-      saveState();
-    }
-
-    function addDebt() {
-      const customer = document.getElementById("debtCustomer").value.trim();
-      const amount = Number(document.getElementById("debtAmount").value || 0);
-      const phone = document.getElementById("debtPhone").value.trim();
-      const note = document.getElementById("debtNote").value.trim();
-      if (!customer || amount <= 0) return alert("أدخل اسم الزبون والمبلغ.");
-
-      state.debts.unshift({
-        id: Date.now(),
-        customer,
-        amount,
-        phone,
-        note,
-        date: new Date().toLocaleDateString("ar-SD")
-      });
-      document.getElementById("debtCustomer").value = "";
-      document.getElementById("debtAmount").value = "";
-      document.getElementById("debtPhone").value = "";
-      document.getElementById("debtNote").value = "";
-      saveState();
-    }
-
-    function deleteDebt(id) {
-      if (!confirm("هل أنت متأكد من حذف هذا الدين نهائياً؟")) return;
-      state.debts = state.debts.filter((d) => d.id !== id);
-      saveState();
-    }
-
-    function addCompanyDebt() {
-      const name = document.getElementById("compName").value.trim();
-      const amount = Number(document.getElementById("compAmount").value || 0);
-      if (!name || amount <= 0) return alert("أدخل اسم الشركة والمبلغ.");
-      state.companies.unshift({ id: Date.now(), name, amount });
-      document.getElementById("compName").value = "";
-      document.getElementById("compAmount").value = "";
-      saveState();
-    }
-
-    function addBankakTx() {
-      const name = document.getElementById("bankakName").value.trim();
-      const amount = Number(document.getElementById("bankakAmount").value || 0);
-      const ref = document.getElementById("bankakRef").value.trim();
-      if (!name || amount <= 0) return alert("أدخل الاسم والمبلغ.");
-      state.bankak.unshift({
-        id: Date.now(),
-        code: "BNK-" + String(state.bankak.length + 101),
-        name,
-        amount,
-        ref,
-        date: new Date().toLocaleString("ar-SD")
-      });
-      document.getElementById("bankakName").value = "";
-      document.getElementById("bankakAmount").value = "";
-      document.getElementById("bankakRef").value = "";
-      saveState();
-    }
-
-    function saveSettings(silent) {
-      state.settings.pharmacyName = document.getElementById("setPharmacyName").value.trim() || "صيدليتي";
-      state.settings.pharmacyPhone = document.getElementById("setPharmacyPhone").value.trim();
-      state.settings.alertPhone = document.getElementById("setAlertPhone").value.trim();
-      state.settings.address = document.getElementById("setAddress").value.trim();
-      state.settings.ayah = document.getElementById("setAyah").value.trim();
-      state.settings.signature = document.getElementById("setSignature").value.trim();
-      state.settings.clientId = document.getElementById("setClientId").value.trim() || "client_01";
-
-      if (isAdmin) {
-        const sUrl = document.getElementById("setScriptUrl").value.trim();
-        const sPin = document.getElementById("setAdminPin").value.trim();
-        if (sUrl) state.settings.scriptUrl = sUrl;
-        if (sPin) state.settings.adminPin = sPin;
-      }
-
-      saveState();
-      if (!silent) alert("تم حفظ الإعدادات بنجاح.");
-    }
-
-    function exportBackupJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `saydaliti_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-    }
-
-    function importBackupJson(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          state = JSON.parse(reader.result);
-          saveState();
-          alert("تمت استعادة النسخة الاحتياطية بنجاح.");
-        } catch (err) {
-          alert("ملف JSON غير صالح.");
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function renderAll() {
-      document.getElementById("headerPharmacyName").textContent = "💊 " + state.settings.pharmacyName;
-      document.getElementById("headerAyah").textContent = state.settings.ayah;
-      document.getElementById("setPharmacyName").value = state.settings.pharmacyName;
-      document.getElementById("setPharmacyPhone").value = state.settings.pharmacyPhone;
-      document.getElementById("setAlertPhone").value = state.settings.alertPhone;
-      document.getElementById("setAddress").value = state.settings.address;
-      document.getElementById("setAyah").value = state.settings.ayah;
-      document.getElementById("setSignature").value = state.settings.signature || "";
-      document.getElementById("setClientId").value = state.settings.clientId || "client_01";
-      document.getElementById("setScriptUrl").value = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      document.getElementById("setAdminPin").value = state.settings.adminPin || "1234";
-
-      const today = new Date().toISOString().slice(0, 10);
-      document.getElementById("dailyBannerText").textContent =
-        `النسخة اليومية جاهزة – تم توليد وحفظ تقرير يوم ${today} الشامل (المبيعات، الديون، الشركات، بنكك، والمخزون).`;
-
-      const totalSales = state.sales.reduce((s, x) => s + Number(x.total || 0), 0);
-      const totalDebts = state.debts.reduce((s, x) => s + Number(x.amount || 0), 0);
-      const totalBankak = state.bankak.reduce((s, x) => s + Number(x.amount || 0), 0);
-      const lowItems = state.inventory.filter((i) => Number(i.qty) <= 5);
-
-      document.getElementById("statSales").textContent = `${totalSales} ج`;
-      document.getElementById("statDebts").textContent = `${totalDebts} ج`;
-      document.getElementById("statBankak").textContent = `${totalBankak} ج`;
-      document.getElementById("statLow").textContent = lowItems.length;
-
-      document.getElementById("lowStockList").innerHTML = lowItems.length
-        ? lowItems.map((i) => `<div class="item-row"><div class="item-title">⚠️ ناقص: ${i.name} - المتبقي ${i.qty}</div></div>`).join("")
-        : `<div class="item-meta">لا توجد نواقص حالياً</div>`;
-
-      document.getElementById("medsDatalist").innerHTML = state.inventory
-        .map((i) => `<option value="${i.name}">`)
-        .join("");
-
-      document.getElementById("inventoryList").innerHTML = state.inventory
-        .map((i) => `
-          <div class="item-row">
-            <div>
-              <div class="item-title">${i.name}</div>
-              <div class="item-meta">الكمية: ${i.qty} | السعر: ${i.price} ج ${i.expiry ? "| انتهاء: " + i.expiry : ""}</div>
-            </div>
-            <span class="badge ${i.qty <= 5 ? "badge-warn" : ""}">${i.qty <= 5 ? "ناقص" : "متوفر"}</span>
-          </div>
-        `).join("");
-
-      document.getElementById("debtsList").innerHTML = state.debts.length
-        ? state.debts.map((d) => `
-            <div class="item-row">
-              <div>
-                <div class="item-title">${d.customer} — ${d.amount} ج</div>
-                <div class="item-meta">${d.date} ${d.phone ? "• هاتف: " + d.phone : ""} ${d.note ? "• " + d.note : ""}</div>
-              </div>
-              <button class="btn btn-danger" onclick="deleteDebt(${d.id})">🗑️ حذف</button>
-            </div>
-          `).join("")
-        : `<div class="item-meta">لا توجد ديون مسجلة</div>`;
-
-      document.getElementById("companiesList").innerHTML = state.companies.length
-        ? state.companies.map((c) => `
-            <div class="item-row">
-              <div class="item-title">${c.name}</div>
-              <span class="badge">${c.amount} ج</span>
-            </div>
-          `).join("")
-        : `<div class="item-meta">لا توجد مديونيات شركات</div>`;
-
-      const bankakHtml = state.bankak.length
-        ? state.bankak.map((b) => `
-            <div class="item-row">
-              <div>
-                <div class="item-title">${b.code} — ${b.name} (بنكك)</div>
-                <div class="item-meta">${b.date} ${b.ref ? "• إشعار: " + b.ref : ""}</div>
-              </div>
-              <span class="badge">${b.amount} ج</span>
-            </div>
-          `).join("")
-        : `<div class="item-meta">لا توجد معاملات بنكك</div>`;
-      document.getElementById("bankakList").innerHTML = bankakHtml;
-      document.getElementById("bankakInvoicesList").innerHTML = bankakHtml;
-
-      const sigLine = state.settings.signature ? ` • التوقيع: ${state.settings.signature}` : "";
-      document.getElementById("salesInvoicesList").innerHTML = state.sales.length
-        ? state.sales.map((s) => `
-            <div class="item-row">
-              <div>
-                <div class="item-title">${s.code} — ${s.customer} (${s.payType})</div>
-                <div class="item-meta">${s.date} • ${s.name} (×${s.qty})${sigLine}</div>
-              </div>
-              <span class="badge">${s.total} ج</span>
-            </div>
-          `).join("")
-        : `<div class="item-meta">لا توجد فواتير مبيعات بعد</div>`;
-    }
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
-
-    renderAll();
-    checkFirstRun();
-    pullRemoteConfig(false);
-  </script>
-</body>
-</html>
+        <label>معرّف هذه النسخة (Client
