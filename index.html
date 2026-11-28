@@ -76,7 +76,6 @@
       margin-bottom: 14px;
     }
     .alert-card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; color: #78350f; font-weight: 600; }
-    .alert-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
     .card {
       background: var(--card);
@@ -85,7 +84,7 @@
       margin-bottom: 14px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     }
-    .card h2 { margin: 0 0 12px; font-size: 17px; display: flex; align-items: center; justify-content: space-between; }
+    .card h2 { margin: 0 0 12px; font-size: 17px; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; text-align: center; }
@@ -93,7 +92,7 @@
     .stat-box .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
     label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin: 10px 0 5px; }
-    input, select, textarea {
+    input, select {
       width: 100%;
       padding: 11px 12px;
       border: 1.5px solid #cbd5e1;
@@ -120,7 +119,7 @@
     .btn-dark { background: #1e293b; color: #fff; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; padding: 6px 11px; font-size: 12px; border-radius: 8px; }
-    .btn-sm { padding: 7px 12px; font-size: 12.5px; }
+    .btn-sm { padding: 7px 12px; font-size: 12.5px; width: auto; margin: 0; }
 
     .item-row {
       border: 1px solid #e2e8f0;
@@ -140,21 +139,6 @@
 
     .section { display: none; }
     .section.active { display: block; }
-
-    .admin-only { display: none; border: 1.5px dashed #0284c7; background: #f0f9ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
-    body.is-admin .admin-only { display: block; }
-
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-box {
-      background: #fff; border-radius: 20px; max-width: 420px; width: 100%;
-      padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); text-align: center;
-    }
-    .modal-box h3 { margin: 8px 0; color: var(--primary-dark); }
-    .modal-box p { font-size: 13.5px; color: #475569; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -172,25 +156,26 @@
   </header>
 
   <nav class="nav-tabs" id="navTabs">
-    <button type="button" class="tab-btn active" data-tab="dashboard">📊 لوحة التحكم</button>
-    <button type="button" class="tab-btn" data-tab="sales">🛒 بيع</button>
-    <button type="button" class="tab-btn" data-tab="inventory">📦 المخزون</button>
-    <button type="button" class="tab-btn" data-tab="debts">📒 ديون الزبائن</button>
-    <button type="button" class="tab-btn" data-tab="companies">🏢 مديونيات الشركات</button>
-    <button type="button" class="tab-btn" data-tab="bankak">💳 بنكك</button>
-    <button type="button" class="tab-btn" data-tab="reports">🧾 الفواتير والتقارير</button>
-    <button type="button" class="tab-btn" data-tab="settings">⚙️ إعدادات</button>
+    <button class="tab-btn active" data-tab="dashboard">📊 لوحة التحكم</button>
+    <button class="tab-btn" data-tab="sales">🛒 بيع</button>
+    <button class="tab-btn" data-tab="inventory">📦 المخزون</button>
+    <button class="tab-btn" data-tab="debts">📒 ديون الزبائن</button>
+    <button class="tab-btn" data-tab="companies">🏢 مديونيات الشركات</button>
+    <button class="tab-btn" data-tab="bankak">💳 بنكك</button>
+    <button class="tab-btn" data-tab="reports">🧾 الفواتير والتقارير</button>
+    <button class="tab-btn" data-tab="settings">⚙️ إعدادات</button>
   </nav>
 
   <main class="container">
     <div class="alert-card">
       <p id="dailyBannerText">النسخة اليومية جاهزة – تم توليد وحفظ تقرير اليوم الشامل (المبيعات، الديون، الشركات، بنكك، والمخزون).</p>
-      <div class="alert-actions">
-        <button type="button" class="btn btn-primary btn-sm" style="width:auto;margin:0;" onclick="sendDailySmsAlert()">📲 إرسال التنبيه SMS للرقم</button>
-        <button type="button" class="btn btn-success btn-sm" onclick="syncReportToDrive(true)">☁️ مزامنة Google Drive الآن</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="sendAlertToPhone()">📲 إرسال التنبيه للرقم</button>
+        <button class="btn btn-success btn-sm" onclick="syncToScript()">☁️ إرسال إلى Google Drive</button>
       </div>
     </div>
 
+    <!-- لوحة التحكم -->
     <section id="sec-dashboard" class="section active">
       <div class="card">
         <h2>ملخص اليوم</h2>
@@ -208,6 +193,7 @@
       </div>
     </section>
 
+    <!-- البيع -->
     <section id="sec-sales" class="section">
       <div class="card">
         <h2>🛒 تسجيل فاتورة بيع</h2>
@@ -234,21 +220,22 @@
             </select>
           </div>
           <div>
-            <label>اسم الزبون (اختياري / إلزامي للدين)</label>
+            <label>اسم الزبون</label>
             <input id="saleCustomer" placeholder="زبون نقدي" />
           </div>
         </div>
-        <label>هاتف الزبون (اختياري)</label>
+        <label>هاتف الزبون</label>
         <input id="salePhone" type="tel" placeholder="09xxxxxxxx" />
-        <button type="button" class="btn btn-primary" onclick="addSale()">✅ حفظ الفاتورة</button>
+        <button class="btn btn-primary" onclick="addSale()">✅ حفظ الفاتورة</button>
       </div>
     </section>
 
+    <!-- المخزون -->
     <section id="sec-inventory" class="section">
       <div class="card">
         <h2>📦 إضافة / تحديث صنف بالمخزون</h2>
         <label>اسم الدواء</label>
-        <input id="invName" placeholder="مثال: Paramol 500 mg" />
+        <input id="invName" placeholder="اسم الدواء" />
         <div class="grid-2">
           <div>
             <label>الكمية المتوفرة</label>
@@ -261,7 +248,7 @@
         </div>
         <label>تاريخ الانتهاء</label>
         <input id="invExpiry" type="date" />
-        <button type="button" class="btn btn-primary" onclick="saveInventoryItem()">💾 حفظ في المخزون</button>
+        <button class="btn btn-primary" onclick="saveInventoryItem()">💾 حفظ في المخزون</button>
       </div>
       <div class="card">
         <h2>قائمة المخزون الحالية</h2>
@@ -269,6 +256,7 @@
       </div>
     </section>
 
+    <!-- ديون الزبائن (مع زر الحذف فقط) -->
     <section id="sec-debts" class="section">
       <div class="card">
         <h2>📒 إضافة دين زبون</h2>
@@ -284,333 +272,10 @@
             <input id="debtPhone" type="tel" placeholder="09xxxxxxxx" />
           </div>
         </div>
-        <label>ملاحظة / تفاصيل الأدوية</label>
-        <input id="debtNote" placeholder="تفاصيل الفاتورة..." />
-        <button type="button" class="btn btn-primary" onclick="addDebt()">➕ تسجيل الدين</button>
+        <label>ملاحظة</label>
+        <input id="debtNote" placeholder="تفاصيل الدين..." />
+        <button class="btn btn-primary" onclick="addDebt()">➕ تسجيل الدين</button>
       </div>
 
       <div class="card">
-        <h2>سجل ديون الزبائن</h2>
-        <div id="debtsList"></div>
-      </div>
-    </section>
-
-    <section id="sec-companies" class="section">
-      <div class="card">
-        <h2>🏢 إضافة مديونية شركة / مورد</h2>
-        <label>اسم الشركة</label>
-        <input id="compName" placeholder="اسم الشركة الموردة" />
-        <label>المبلغ المستحق (ج)</label>
-        <input id="compAmount" type="number" min="0" />
-        <button type="button" class="btn btn-primary" onclick="addCompanyDebt()">💾 حفظ المديونية</button>
-      </div>
-      <div class="card">
-        <h2>قائمة مديونيات الشركات</h2>
-        <div id="companiesList"></div>
-      </div>
-    </section>
-
-    <section id="sec-bankak" class="section">
-      <div class="card">
-        <h2>💳 تسجيل معاملة بنكك مستقلة</h2>
-        <label>اسم المحوّل / البيان</label>
-        <input id="bankakName" placeholder="مثال: أحمد" />
-        <div class="grid-2">
-          <div>
-            <label>المبلغ (ج)</label>
-            <input id="bankakAmount" type="number" min="0" />
-          </div>
-          <div>
-            <label>رقم العملية (اختياري)</label>
-            <input id="bankakRef" placeholder="رقم الإشعار" />
-          </div>
-        </div>
-        <button type="button" class="btn btn-primary" onclick="addBankakTx()">✅ حفظ المعاملة</button>
-      </div>
-      <div class="card">
-        <h2>سجل معاملات بنكك</h2>
-        <div id="bankakList"></div>
-      </div>
-    </section>
-
-    <section id="sec-reports" class="section">
-      <div class="card">
-        <h2>🧾 فواتير المبيعات</h2>
-        <div id="salesInvoicesList"></div>
-      </div>
-      <div class="card">
-        <h2>💳 فواتير معاملات بنكك المستقلة</h2>
-        <div id="bankakInvoicesList"></div>
-      </div>
-    </section>
-
-    <section id="sec-settings" class="section">
-      <div class="card">
-        <h2>
-          <span>⚙️ إعدادات الصيدلية وربط Google Drive</span>
-          <button type="button" class="btn btn-dark btn-sm" id="adminToggleBtn" onclick="toggleAdminLogin()">🔐 دخول آدمن</button>
-        </h2>
-
-        <label>اسم الصيدلية</label>
-        <input id="setPharmacyName" placeholder="صيدليتي" />
-
-        <label>رقم هاتف الصيدلية</label>
-        <input id="setPharmacyPhone" placeholder="09xxxxxxxx" />
-
-        <label>رقم الهاتف لتلقي التنبيهات SMS (مثال: 2499xxxxxxxx):</label>
-        <input id="setAlertPhone" placeholder="2499xxxxxxxx" />
-
-        <label>العنوان / الموقع</label>
-        <input id="setAddress" placeholder="ام درمان" />
-
-        <label>الشعار / الآية في الترويسة</label>
-        <input id="setAyah" placeholder="﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾" />
-
-        <label>✍️ التوقيع (يظهر أسفل الفواتير والتقارير)</label>
-        <input id="setSignature" placeholder="توقيع المدير / الصيدلي المسؤول" />
-
-        <label>معرّف هذه النسخة (Client ID / Username)</label>
-        <input id="setClientId" placeholder="مثال: client_01" />
-
-        <div class="admin-only" id="adminPanel">
-          <div style="font-weight:800;color:#0369a1;margin-bottom:8px;">🛡️ لوحة تحكم الآدمن المتقدمة</div>
-
-          <label>رابط Google Apps Script العام (مخفي عن العميل):</label>
-          <input id="setScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-
-          <label>تغيير رمز مرور الآدمن (PIN):</label>
-          <input id="setAdminPin" type="password" placeholder="1234" />
-
-          <hr style="border:none;border-top:1px solid #bae6fd;margin:14px 0;" />
-
-          <label>🎯 نشر هذه الإعدادات لنسخة عميل محددة (أدخل Username أو ID العميل):</label>
-          <input id="targetClientInput" placeholder="مثال: client_02" />
-          <button type="button" class="btn btn-success" style="width:100%;margin-top:8px;" onclick="publishSettingsToClient()">
-            🚀 نشر وتحديث إعدادات العميل المستهدف
-          </button>
-        </div>
-
-        <button type="button" class="btn btn-primary" onclick="saveSettings(false)">💾 حفظ الإعدادات</button>
-        <button type="button" class="btn btn-dark" style="width:100%;margin-top:8px;" onclick="pullRemoteConfig(true)">
-          🔄 جلب تحديثات الإعدادات من الآدمن
-        </button>
-      </div>
-
-      <div class="card">
-        <h2>💾 نسخ احتياطي واستعادة (JSON)</h2>
-        <div class="grid-2">
-          <button type="button" class="btn btn-primary" style="margin:0;" onclick="exportBackupJson()">⬇️ تحميل نسخة JSON</button>
-          <button type="button" class="btn btn-dark" style="margin:0;" onclick="document.getElementById('importJsonInput').click()">⬆️ استعادة JSON</button>
-          <input type="file" id="importJsonInput" accept=".json" style="display:none;" onchange="importBackupJson(event)" />
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <div class="modal-backdrop" id="firstRunModal">
-    <div class="modal-box">
-      <img src="./icon-192.png" alt="صيدليتي" style="width:72px;height:72px;border-radius:16px;" />
-      <h3>مرحباً بك في صيدليتي</h3>
-      <p>
-        لتفعيل النسخ الاحتياطي التلقائي وإرسال التقارير اليومية إلى <strong>Google Drive</strong>، يرجى إدخال معرّف الصيدلية (Username) وتأكيد ربط السحابة الآن.
-      </p>
-      <input id="firstRunClientId" placeholder="اسم المستخدم أو رمز الصيدلية (مثال: ph_ahmed)" style="margin-bottom:10px;" />
-      <input id="firstRunAlertPhone" placeholder="رقم هاتف التنبيهات (مثال: 2499xxxxxxxx)" style="margin-bottom:12px;" />
-      <button type="button" class="btn btn-primary" style="margin-top:0;" onclick="confirmFirstRunDrive()">✅ تأكيد وتفعيل الربط الآن</button>
-      <button type="button" class="btn btn-dark" style="width:100%;margin-top:8px;" onclick="skipFirstRunDrive()">تخطي مؤقتاً</button>
-    </div>
-  </div>
-
-  <script>
-    var DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxUnC46F5PXHGeVYuaDpGom28LSokDKXXPRYy-6HwdPlCC8J4CeW1jn1Qd4-bPJYYmFRw/exec";
-    var STORAGE_KEY = "saydaliti_pos_data_v5";
-    var isAdmin = false;
-
-    var defaultState = {
-      settings: {
-        pharmacyName: "صيدليتي",
-        pharmacyPhone: "",
-        alertPhone: "",
-        address: "ام درمان",
-        ayah: "﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾",
-        signature: "",
-        clientId: "client_01",
-        scriptUrl: DEFAULT_SCRIPT_URL,
-        adminPin: "1234",
-        driveLinked: false,
-        firstRunDone: false
-      },
-      inventory: [
-        { id: 1, name: "Aminidazol 500 mg", qty: 2, price: 3500, expiry: "2027-01-01" },
-        { id: 2, name: "Paramol 500 mg", qty: 3, price: 1210, expiry: "2027-03-01" }
-      ],
-      sales: [],
-      debts: [],
-      companies: [],
-      bankak: []
-    };
-
-    function cloneDefaultState() {
-      return JSON.parse(JSON.stringify(defaultState));
-    }
-
-    function loadState() {
-      try {
-        var raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return cloneDefaultState();
-        var parsed = JSON.parse(raw);
-        var base = cloneDefaultState();
-        return {
-          settings: Object.assign({}, base.settings, parsed.settings || {}),
-          inventory: Array.isArray(parsed.inventory) ? parsed.inventory : base.inventory,
-          sales: Array.isArray(parsed.sales) ? parsed.sales : base.sales,
-          debts: Array.isArray(parsed.debts) ? parsed.debts : base.debts,
-          companies: Array.isArray(parsed.companies) ? parsed.companies : base.companies,
-          bankak: Array.isArray(parsed.bankak) ? parsed.bankak : base.bankak
-        };
-      } catch (e) {
-        return cloneDefaultState();
-      }
-    }
-
-    var state = loadState();
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-    }
-
-    function updateClock() {
-      var now = new Date();
-      var dEl = document.getElementById("liveDate");
-      var tEl = document.getElementById("liveTime");
-      if (dEl) dEl.textContent = now.toLocaleDateString("ar-SD");
-      if (tEl) tEl.textContent = now.toLocaleTimeString("ar-SD");
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    function bindTabs() {
-      var btns = document.querySelectorAll(".tab-btn");
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].addEventListener("click", function () {
-          var allBtns = document.querySelectorAll(".tab-btn");
-          var allSecs = document.querySelectorAll(".section");
-          for (var j = 0; j < allBtns.length; j++) allBtns[j].classList.remove("active");
-          for (var k = 0; k < allSecs.length; k++) allSecs[k].classList.remove("active");
-          this.classList.add("active");
-          var target = document.getElementById("sec-" + this.getAttribute("data-tab"));
-          if (target) target.classList.add("active");
-        });
-      }
-    }
-
-    function toggleAdminLogin() {
-      var btn = document.getElementById("adminToggleBtn");
-      if (isAdmin) {
-        isAdmin = false;
-        document.body.classList.remove("is-admin");
-        if (btn) btn.textContent = "🔐 دخول آدمن";
-        alert("تم الخروج من وضع الآدمن.");
-        return;
-      }
-      var pin = prompt("أدخل رمز مرور الآدمن:");
-      if (pin === (state.settings.adminPin || "1234")) {
-        isAdmin = true;
-        document.body.classList.add("is-admin");
-        if (btn) btn.textContent = "🔓 خروج آدمن";
-        alert("تم تفعيل صلاحيات الآدمن الكاملة.");
-      } else if (pin !== null) {
-        alert("رمز المرور غير صحيح.");
-      }
-    }
-
-    function checkFirstRun() {
-      if (!state.settings.firstRunDone) {
-        document.getElementById("firstRunClientId").value = state.settings.clientId || "";
-        document.getElementById("firstRunAlertPhone").value = state.settings.alertPhone || "";
-        document.getElementById("firstRunModal").classList.add("open");
-      }
-    }
-
-    function confirmFirstRunDrive() {
-      var cid = document.getElementById("firstRunClientId").value.trim();
-      var phone = document.getElementById("firstRunAlertPhone").value.trim();
-      if (cid) state.settings.clientId = cid;
-      if (phone) state.settings.alertPhone = phone;
-      state.settings.driveLinked = true;
-      state.settings.firstRunDone = true;
-      saveState();
-      document.getElementById("firstRunModal").classList.remove("open");
-
-      var scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      if (scriptUrl) {
-        window.open(scriptUrl, "_blank");
-        syncReportToDrive(false);
-      }
-      alert("تم تفعيل ربط Google Drive وحفظ بيانات الصيدلية بنجاح.");
-    }
-
-    function skipFirstRunDrive() {
-      state.settings.firstRunDone = true;
-      saveState();
-      document.getElementById("firstRunModal").classList.remove("open");
-    }
-
-    function sumField(arr, field) {
-      var total = 0;
-      for (var i = 0; i < arr.length; i++) total += Number(arr[i][field] || 0);
-      return total;
-    }
-
-    function buildDailySummaryText() {
-      var today = new Date().toISOString().slice(0, 10);
-      var totalSales = sumField(state.sales, "total");
-      var totalDebts = sumField(state.debts, "amount");
-      var totalBankak = sumField(state.bankak, "amount");
-      var sig = state.settings.signature ? "\nالتوقيع: " + state.settings.signature : "";
-      return (
-        "تقرير " + state.settings.pharmacyName + " (" + today + ")\n" +
-        "المبيعات: " + totalSales + " ج\n" +
-        "ديون الزبائن: " + totalDebts + " ج\n" +
-        "معاملات بنكك: " + totalBankak + " ج" +
-        sig
-      );
-    }
-
-    function sendDailySmsAlert() {
-      var phone = (state.settings.alertPhone || "").trim();
-      if (!phone) {
-        alert("يرجى إدخال رقم هاتف التنبيهات في الإعدادات أولاً.");
-        return;
-      }
-      var body = encodeURIComponent(buildDailySummaryText());
-      var sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?";
-      window.location.href = "sms:" + phone + sep + "body=" + body;
-    }
-
-    function syncReportToDrive(showMsg) {
-      var scriptUrl = state.settings.scriptUrl || DEFAULT_SCRIPT_URL;
-      if (!scriptUrl) {
-        if (showMsg) alert("رابط السكربت العام غير مضبوط.");
-        return;
-      }
-      var payload = {
-        action: "upload_report",
-        clientId: state.settings.clientId || "default",
-        date: new Date().toISOString().slice(0, 10),
-        pharmacy: state.settings.pharmacyName,
-        signature: state.settings.signature,
-        summary: buildDailySummaryText(),
-        data: {
-          sales: state.sales,
-          debts: state.debts,
-          companies: state.companies,
-          bankak: state.bankak,
-          inventory: state.inventory
-        }
-      };
-      fetch(scriptUrl, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-
+        <h2>سجل
