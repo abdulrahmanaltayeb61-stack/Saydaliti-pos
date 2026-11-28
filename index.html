@@ -278,4 +278,102 @@
       </div>
 
       <div class="card">
-        <h2>سجل
+        <h2>سجل ديون الزبائن</h2>
+        <div id="debtsList"></div>
+      </div>
+    </section>
+
+    <!-- مديونيات الشركات -->
+    <section id="sec-companies" class="section">
+      <div class="card">
+        <h2>🏢 إضافة مديونية شركة</h2>
+        <label>اسم الشركة</label>
+        <input id="compName" placeholder="اسم الشركة" />
+        <label>المبلغ المستحق (ج)</label>
+        <input id="compAmount" type="number" min="0" />
+        <button class="btn btn-primary" onclick="addCompanyDebt()">💾 حفظ المديونية</button>
+      </div>
+      <div class="card">
+        <h2>قائمة مديونيات الشركات</h2>
+        <div id="companiesList"></div>
+      </div>
+    </section>
+
+    <!-- بنكك -->
+    <section id="sec-bankak" class="section">
+      <div class="card">
+        <h2>💳 تسجيل معاملة بنكك مستقلة</h2>
+        <label>اسم المحوّل / البيان</label>
+        <input id="bankakName" placeholder="اسم المحوّل" />
+        <div class="grid-2">
+          <div>
+            <label>المبلغ (ج)</label>
+            <input id="bankakAmount" type="number" min="0" />
+          </div>
+          <div>
+            <label>رقم العملية</label>
+            <input id="bankakRef" placeholder="رقم الإشعار" />
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addBankakTx()">✅ حفظ المعاملة</button>
+      </div>
+      <div class="card">
+        <h2>سجل معاملات بنكك</h2>
+        <div id="bankakList"></div>
+      </div>
+    </section>
+
+    <!-- الفواتير والتقارير -->
+    <section id="sec-reports" class="section">
+      <div class="card">
+        <h2>🧾 فواتير المبيعات</h2>
+        <div id="salesInvoicesList"></div>
+      </div>
+      <div class="card">
+        <h2>💳 فواتير معاملات بنكك المستقلة</h2>
+        <div id="bankakInvoicesList"></div>
+      </div>
+    </section>
+
+    <!-- الإعدادات (مع خانة التوقيع والسكربت المدمج) -->
+    <section id="sec-settings" class="section">
+      <div class="card">
+        <h2>⚙️ إعدادات الصيدلية وربط Google Drive</h2>
+
+        <label>اسم الصيدلية</label>
+        <input id="setPharmacyName" placeholder="صيدليتي" />
+
+        <label>رقم هاتف الصيدلية</label>
+        <input id="setPharmacyPhone" placeholder="09xxxxxxxx" />
+
+        <label>رقم الهاتف لتلقي التنبيهات (مثال: 2499xxxxxxxx):</label>
+        <input id="setAlertPhone" placeholder="2499xxxxxxxx" />
+
+        <label>العنوان / الموقع</label>
+        <input id="setAddress" placeholder="ام درمان" />
+
+        <label>الشعار / الآية في الترويسة</label>
+        <input id="setAyah" placeholder="﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾" />
+
+        <label>✍️ التوقيع</label>
+        <input id="setSignature" placeholder="اكتب التوقيع هنا" />
+
+        <label>رابط Google Apps Script (ينتهي بـ /exec):</label>
+        <input id="setScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+
+        <button class="btn btn-primary" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+      </div>
+
+      <div class="card">
+        <h2>💾 نسخ احتياطي واستعادة (JSON)</h2>
+        <div class="grid-2">
+          <button class="btn btn-primary" style="margin:0;" onclick="exportBackupJson()">⬇️ تحميل نسخة JSON</button>
+          <button class="btn btn-dark" style="margin:0;" onclick="document.getElementById('importJsonInput').click()">⬆️ استعادة JSON</button>
+          <input type="file" id="importJsonInput" accept=".json" style="display:none;" onchange="importBackupJson(event)" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SCRIPT_URL = "
