@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>صيدليتي - نظام إدارة الصيدلية</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0284c7">
+<style>
+:root{
+  --bg:#eef6fb;
+  --card:#ffffff;
+  --primary:#0284c7;
+  --primary-dark:#0369a1;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:#bae6fd;
+}
+*{box-sizing:border-box;font-family:system-ui,Tahoma,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(135deg,#0369a1,#0284c7);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:20}
+header b{font-size:19px}
+header .aya{display:block;font-size:12px;color:#e0f2fe;margin-top:2px}
+header .sub{display:block;font-size:11px;opacity:.92;margin-top:1px}
+nav{display:flex;gap:6px;padding:10px;overflow:auto;background:#fff;position:sticky;top:74px;z-index:19;border-bottom:1px solid var(--border)}
+nav button{border:0;background:#e0f2fe;color:#0369a1;padding:10px 14px;border-radius:20px;white-space:nowrap;font-weight:700;cursor:pointer}
+nav button.on{background:var(--primary);color:#fff}
+.wrap{padding:12px;max-width:1100px;margin:auto}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);padding:14px;border-radius:14px;box-shadow:0 2px 8px rgba(2,132,199,.07);border:1px solid #e0f2fe}
+.card small{color:var(--muted)}.card h2{margin:6px 0;font-size:20px;color:#0369a1}
+.card.green{border-top:4px solid #0ea5e9}.card.blue{border-top:4px solid #0284c7}.card.orange{border-top:4px solid #38bdf8}.card.red{border-top:4px solid #dc2626}
+input,select{width:100%;padding:10px 12px;border:1px solid #bae6fd;border-radius:10px;margin:5px 0;font-size:14px;background:#fff;color:var(--text)}
+button{cursor:pointer}
+.btn{background:var(--primary);color:#fff;border:0;padding:11px;border-radius:10px;font-weight:700;width:100%}
+.btn:hover{background:var(--primary-dark)}
+.btn2{background:#0ea5e9;color:#fff;border:0;padding:8px 11px;border-radius:8px;font-weight:700}
+.btnD{background:#fee2e2;color:#dc2626;border:0;padding:8px 10px;border-radius:8px;font-weight:700}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:9px 7px;border-bottom:1px solid #e0f2fe;text-align:right;font-size:13px}
+th{background:var(--primary);color:#fff}
+.low{color:#dc2626;font-weight:800}
+.flex{display:flex;gap:8px;flex-wrap:wrap}.flex>*{flex:1;min-width:140px}
+.item{background:#f8fcff;border:1px solid #e0f2fe;padding:10px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.hidden{display:none}
+.cat{font-size:11px;color:#0284c7;font-weight:700}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tabs button{flex:1;border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;padding:7px;border-radius:9px;font-weight:700}
+.tabs button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.cat-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.cat-pill{border:1px solid #7dd3fc;background:#f0f9ff;color:#0369a1;padding:8px 12px;border-radius:12px;font-weight:700;font-size:13px}
+.cat-pill.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.unit-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.unit-btn{border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;padding:5px 9px;border-radius:8px;font-size:12px;font-weight:700}
+.link-btn{background:none;border:0;color:#0369a1;font-weight:800;font-size:14px;padding:0;text-decoration:underline;text-align:right}
+.auto-rem-box{background:#f0f9ff;border:1px dashed #7dd3fc;border-radius:10px;padding:10px 12px;margin:5px 0 10px;font-size:14px;color:#0369a1;display:flex;justify-content:space-between;align-items:center}
+.alert-banner{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:13px}
+
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:50;overflow:auto}
+.modal.open{display:flex}
+.modal-box{background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:14px}
+
+.inv-sheet{
+  background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 45%,#f0f9ff 100%);
+  border:2px solid #7dd3fc;
+  border-radius:18px;
+  padding:20px;
+  color:#0f172a;
+}
+.inv-top{
+  background:linear-gradient(135deg,#bae6fd,#e0f2fe);
+  border:1px solid #7dd3fc;
+  border-radius:14px;
+  padding:14px 16px;
+  text-align:center;
+  margin-bottom:14px;
+}
+.inv-top h2{margin:0;color:#0369a1;font-size:21px}
+.inv-top .inv-aya{color:#0284c7;font-size:13px;font-weight:700;margin-top:4px}
+.inv-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #7dd3fc}
+.inv-table{width:100%;border-collapse:collapse;margin:10px 0 14px;background:#fff}
+.inv-table th{background:#0284c7;color:#fff;padding:9px 8px;font-size:13px;text-align:center}
+.inv-table td{padding:8px;border-bottom:1px solid #bae6fd;font-size:13px;text-align:center}
+.inv-table tr:nth-child(even) td{background:#f0f9ff}
+.inv-sum-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.inv-total-badge{background:#0284c7;color:#fff;padding:10px 22px;border-radius:999px;font-weight:800;font-size:17px}
+.inv-foot-grid{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #bae6fd}
+.inv-sig{font-size:13px;color:#0369a1;font-weight:700}
+.inv-contact{font-size:12px;color:#475569;text-align:left}
+
+@media print{
+  header,nav,.noPrint,.modal-actions,.alert-banner{display:none!important}
+  body{background:#fff}
+  .wrap{padding:0}
+  .modal{position:static;background:#fff;padding:0;display:block}
+  .modal-box{box-shadow:none;max-width:100%;max-height:none;padding:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <b id="phName">💊 صيدليتي</b>
+    <span class="aya" id="phAya">﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾</span>
+    <span class="sub">نظام إدارة الصيدلية - مبيعات | مخزون | ديون | شركات | بنكك</span>
+  </div>
+  <div style="text-align:left">
+    <b id="today"></b><br>
+    <span id="clock"></span>
+  </div>
+</header>
+
+<nav>
+  <button type="button" class="on" onclick="show('dash',this)">🏠 لوحة</button>
+  <button type="button" onclick="show('sale',this)">🛒 بيع</button>
+  <button type="button" onclick="show('inv',this)">📦 المخزون</button>
+  <button type="button" onclick="show('add',this)">➕ إضافة دواء</button>
+  <button type="button" onclick="show('bank',this)">💳 معاملات بنكك</button>
+  <button type="button" onclick="show('debts',this)">👥 ديون الزبائن</button>
+  <button type="button" onclick="show('compDebts',this)">🏢 مديونيات الشركات</button>
+  <button type="button" onclick="show('rep',this)">📊 الفواتير والتقارير</button>
+  <button type="button" onclick="show('set',this)">⚙️ إعدادات</button>
+  <button type="button" id="installBtn" class="hidden" style="background:#0369a1;color:#fff" onclick="installPWA()">📲 تثبيت التطبيق</button>
+</nav>
+
+<div class="wrap">
+
+<div id="alertBox" class="alert-banner hidden">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <div id="alertText"></div>
+    <button type="button" class="btn2" onclick="sendAlertsToPhone()">📲 إرسال التنبيه للرقم</button>
+  </div>
+</div>
+
+<div id="dash">
+  <div class="cards">
+    <div class="card green"><small>مبيعات اليوم</small><h2 id="dToday">0 ج</h2><span id="dTodayN">0 فاتورة</span></div>
+    <div class="card blue"><small>إجمالي قيمة المخزون</small><h2 id="dStockVal">0 ج</h2><span id="dItems">0 صنف</span></div>
+    <div class="card orange"><small>متبقي للشركات</small><h2 id="dCompRem">0 ج</h2><span id="dCompCnt">0 شركة</span></div>
+    <div class="card red"><small>تنبيهات المخزون</small><h2 id="dLow">0</h2><span>ناقص / صلاحية</span></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>🔥 الأكثر مبيعاً</b>
+    <div class="tabs">
+      <button type="button" id="tabDay" class="active" onclick="setTopPeriod('day',this)">اليوم</button>
+      <button type="button" id="tabWeek" onclick="setTopPeriod('week',this)">الأسبوع</button>
+      <button type="button" id="tabMonth" onclick="setTopPeriod('month',this)">الشهر</button>
+    </div>
+    <div id="topList" style="margin-top:10px;color:#334155">لا توجد مبيعات بعد</div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>⚠️ أدوية ناقصة أو قاربت على الانتهاء / منتهية</b>
+    <div id="lowList" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div id="sale" class="hidden">
+  <div class="card">
+    <b>🛒 نقطة بيع - اختر النوع أولاً</b>
+    <input id="search" placeholder="🔍 ابحث باسم الدواء... مثال: Amiclav" oninput="renderSale()">
+    <div class="cat-grid" id="catButtons"></div>
+    <div id="saleList" style="margin-top:10px"></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>🧾 سلة البيع</b>
+    <div id="cart" style="margin-top:6px"></div>
+    <div class="flex">
+      <input id="custName" placeholder="اسم الزبون (اختياري)">
+      <input id="custPhone" placeholder="رقم الهاتف (مطلوب غالباً للدين)">
+      <select id="payType">
+        <option value="كاش">💵 كاش</option>
+        <option value="دين">📝 دين</option>
+        <option value="بنكك">📱 بنكك</option>
+      </select>
+    </div>
+    <h2 id="total" style="text-align:center">الإجمالي: 0 ج</h2>
+    <button type="button" class="btn" onclick="checkout()">✅ إتمام البيع وعرض الفاتورة</button>
+    <button type="button" class="btn noPrint" style="background:#64748b;margin-top:6px" onclick="clearCart()">🗑️ مسح السلة</button>
+  </div>
+</div>
+
+<div id="inv" class="hidden">
+  <div class="card">
+    <div class="flex" style="align-items:center;margin-bottom:8px">
+      <div><b>📦 المخزون</b></div>
+      <div style="text-align:left"><span class="cat" style="font-size:14px">إجمالي المخزون: <b id="invTotalValue">0 ج</b></span></div>
+    </div>
+    <input id="invSearch" placeholder="ابحث في المخزون..." oninput="renderInv(this.value)">
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr><th>الدواء</th><th>النوع</th><th>سعر البيع</th><th>الكمية</th><th>إجراء</th></tr>
+        </thead>
+        <tbody id="invBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div id="editBox" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
+    <b>✏️ تعديل السعر والكمية: <span id="editDrugName"></span></b>
+    <div class="flex">
+      <div><label>سعر البيع (بالعلبة)</label><input id="editPrice" type="number"></div>
+      <div><label>الكمية المتوفرة (علبة)</label><input id="editQty" type="number" step="0.1"></div>
+    </div>
+    <div class="flex">
+      <button type="button" class="btn" onclick="saveEditDrug()">💾 حفظ التعديل</button>
+      <button type="button" class="btn" style="background:#64748b" onclick="cancelEditDrug()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="add" class="hidden">
+  <div class="card">
+    <b>➕ إضافة دواء جديد</b>
+    <input id="nName" placeholder="اسم الدواء">
+    <label style="font-size:13px;color:#0369a1;font-weight:700">اختر النوع من القائمة:</label>
+    <select id="nCat"></select>
+    <div class="flex">
+      <input id="nSell" type="number" placeholder="سعر البيع (بالعلبة)">
+      <input id="nStrips" type="number" placeholder="عدد الأشرطة في العلبة (افتراضي 10)">
+    </div>
+    <div class="flex">
+      <input id="nQty" type="number" step="0.1" placeholder="الكمية (بالعلبة)">
+      <input id="nExp" type="date">
+    </div>
+    <button type="button" class="btn" onclick="addDrug()">حفظ الدواء</button>
+  </div>
+</div>
+
+<div id="bank" class="hidden">
+  <div class="card">
+    <b>💳 معاملات بنكك المالية (مستقلة عن المخزون)</b>
+    <p style="font-size:12px;color:#64748b;margin:4px 0 10px">تُصدر إيصالاً مستقلاً في قسم الفواتير ولا تخصم أي كمية من المخزون.</p>
+    <input id="bSender" placeholder="اسم المرسل / العميل">
+    <div class="flex">
+      <input id="bPhone" placeholder="رقم الهاتف / الحساب">
+      <input id="bAmount" type="number" placeholder="المبلغ (ج)">
+    </div>
+    <input id="bNote" placeholder="بيان / ملاحظة المعاملة (مثال: تحويل بنكك أو سداد سابق)">
+    <button type="button" class="btn" onclick="addBankTx()">🧾 إصدار فاتورة معاملة بنكك</button>
+  </div>
+</div>
+
+<div id="debts" class="hidden">
+  <div class="card">
+    <b>👥 ديون الزبائن (اضغط على الاسم لعرض التفاصيل)</b>
+    <div id="debtList" style="margin-top:8px"></div>
+  </div>
+  <div id="debtDetailsCard" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b>📋 تفاصيل ديون: <span id="debtPersonTitle"></span></b>
+      <button type="button" class="btn2" onclick="document.getElementById('debtDetailsCard').classList.add('hidden')">إغلاق</button>
+    </div>
+    <div id="debtPersonPhone" style="font-size:13px;color:#0369a1;margin:6px 0"></div>
+    <div id="debtPersonBody"></div>
+  </div>
+</div>
+
+<div id="compDebts" class="hidden">
+  <div class="card">
+    <div class="flex" style="align-items:center;margin-bottom:6px">
+      <div><b>🏢 إضافة مديونية شركة / مورد</b></div>
+      <div style="text-align:left"><span class="cat" style="font-size:14px">إجمالي المتبقي للشركات: <b id="compTotalRem">0 ج</b></span></div>
+    </div>
+    <input id="cName" placeholder="اسم الشركة / المورد">
+    <div class="flex">
+      <input id="cTotal" type="number" placeholder="المبلغ الكلي (ج)" oninput="calcCompanyRemaining()">
+      <input id="cPaid" type="number" placeholder="المبلغ المدفوع (ج)" oninput="calcCompanyRemaining()">
+      <input id="cDate" type="date">
+    </div>
+    <div class="auto-rem-box">
+      <span>المبلغ المتبقي (يُحسب تلقائياً):</span>
+      <b id="cAutoRemDisplay" style="font-size:16px">0 ج</b>
+    </div>
+    <button type="button" class="btn" onclick="addCompanyDebt()">💾 حفظ مديونية الشركة</button>
+  </div>
+
+  <div class="card" style="margin-top:10px">
+    <b>📋 سجل مديونيات الشركات (اضغط على اسم الشركة لعرض السجل وتوليد PDF)</b>
+    <div style="overflow:auto;margin-top:8px">
+      <table>
+        <thead>
+          <tr><th>الشركة</th><th>الكلي</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th><th>إجراء</th></tr>
+        </thead>
+        <tbody id="compDebtBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="compDetailsCard" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <b>🏢 سجل مديونيات شركة: <span id="compDetailTitle"></span></b>
+      <div class="flex" style="flex:0 0 auto;min-width:auto">
+        <button type="button" class="btn2" id="compPdfBtn">📄 عرض / توليد PDF</button>
+        <button type="button" class="btn2" style="background:#64748b" onclick="document.getElementById('compDetailsCard').classList.add('hidden')">إغلاق</button>
+      </div>
+    </div>
+    <div id="compDetailSummary" style="font-size:13px;color:#0369a1;margin:8px 0"></div>
+    <div id="compDetailBody"></div>
+  </div>
+</div>
+
+<div id="rep" class="hidden">
+  <div class="card">
+    <b>🧾 فواتير المبيعات</b>
+    <div id="salesInvList" style="margin-top:8px"></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>💳 فواتير معاملات بنكك المستقلة</b>
+    <div id="bankInvList" style="margin-top:8px"></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>💾 النسخة اليومية الشاملة (بعد 12:00 منتصف الليل)</b>
+    <p style="font-size:13px;color:#475569">آخر حفظ تلقائي يومي: <b id="lastAutoBackup">لم يتم بعد</b> • آخر رفع لـ Drive: <b id="lastDriveSync">لم يتم بعد</b></p>
+    <div class="flex">
+      <button type="button" class="btn2" onclick="runDailyPdfBackup(true)">📄 حفظ وتوليد نسخة اليوم الآن</button>
+      <button type="button" class="btn" style="background:#0369a1" onclick="syncReportToDrive(true)">☁️ إرسال التقرير إلى Drive</button>
+    </div>
+    <button type="button" class="btn" style="background:#dc2626;margin-top:10px" onclick="resetAll()">⚠️ مسح كل البيانات والرجوع للمخزون الأصلي</button>
+  </div>
+</div>
+
+<div id="set" class="hidden">
+  <div class="card">
+    <b>⚙️ إعدادات الصيدلية وربط Google Drive</b>
+    <input id="sName" placeholder="اسم الصيدلية">
+    <input id="sPhone" placeholder="رقم هاتف الصيدلية (للفواتير)">
+    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">رقم الهاتف لتلقي التنبيهات (مثال: 2499xxxxxxxx):</label>
+    <input id="sAlertPhone" placeholder="رقم الهاتف لتلقي تنبيهات النسخة التلقائية وانتهاء الأدوية">
+    <input id="sAddress" placeholder="العنوان (مثال: الخرطوم)">
+    <input id="sAya" placeholder="الآية تحت اسم الصيدلية">
+    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">رابط Google Apps Script (ينتهي بـ /exec):</label>
+    <input id="sGasUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <button type="button" class="btn" onclick="saveSet()">حفظ الإعدادات</button>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>💾 نسخ احتياطي واستعادة (JSON)</b>
+    <div class="flex">
+      <button type="button" class="btn2" onclick="exportBackup()">⬇️ تحميل نسخة JSON</button>
+      <button type="button" class="btn" style="background:#334155" onclick="document.getElementById('backupFile').click()">⬆️ استعادة JSON</button>
+    </div>
+    <input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)">
+  </div>
+</div>
+
+</div>
+
+<div id="invModal" class="modal" onclick="if(event.target===this)closeInvModal()">
+  <div class="modal-box">
+    <div id="invPrintArea"></div>
+    <div class="flex modal-actions" style="margin-top:12px">
+      <button type="button" class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+      <button type="button" class="btn" style="background:#64748b" onclick="closeInvModal()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = [
+  "مضاد حيوي",
+  "مسكن / خافض حرارة",
+  "ضغط / قلب",
+  "سكري",
+  "معدة / هضم",
+  "ملاريا",
+  "كحة / حساسية",
+  "فيتامينات",
+  "كريمات / قطرات",
+  "مستلزمات",
+  "أخرى"
+];
+
+const DEFAULT_ITEMS = [
+  {n:"Amiclav 625 MG TABS",c:"مضاد حيوي",s:22500,stripsPerBox:10,q:24,exp:"2027-06-01"},
+  {n:"Amiclav 1000 MG TABS",c:"مضاد حيوي",s:27700,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Amiclav 457 Susp",c:"مضاد حيوي",s:17800,stripsPerBox:1,q:15,exp:"2027-03-01"},
+  {n:"Amiclav 228 Susp",c:"مضاد حيوي",s:11900,stripsPerBox:1,q:15,exp:"2027-03-01"},
+  {n:"Amixime 400 mg Cap",c:"مضاد حيوي",s:10900,stripsPerBox:10,q:30,exp:"2027-05-01"},
+  {n:"Amixime 200 mg Cap",c:"مضاد حيوي",s:8100,stripsPerBox:10,q:25,exp:"2027-05-01"},
+  {n:"Amixime 100 Susp",c:"مضاد حيوي",s:9300,stripsPerBox:1,q:18,exp:"2027-04-01"},
+  {n:"Azimax 500 mg Cap",c:"مضاد حيوي",s:7700,stripsPerBox:10,q:40,exp:"2027-07-01"},
+  {n:"Azimax 250 mg Cap",c:"مضاد حيوي",s:7700,stripsPerBox:10,q:40,exp:"2027-07-01"},
+  {n:"Azimax 200 Susp",c:"مضاد حيوي",s:9300,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Doxim 200 mg Caps",c:"مضاد حيوي",s:12300,stripsPerBox:10,q:25,exp:"2027-05-01"},
+  {n:"Amiciprox 500 mg",c:"مضاد حيوي",s:54400,stripsPerBox:10,q:10,exp:"2027-06-01"},
+  {n:"Ceftirol 1g Inj",c:"مضاد حيوي",s:6800,stripsPerBox:1,q:30,exp:"2027-02-01"},
+  {n:"Ediceft 1g Inj",c:"مضاد حيوي",s:7500,stripsPerBox:1,q:20,exp:"2027-02-01"},
+  {n:"Cefix 400 Caps",c:"مضاد حيوي",s:12000,stripsPerBox:10,q:15,exp:"2027-05-01"},
+  {n:"Cefodox 200 Cap",c:"مضاد حيوي",s:16300,stripsPerBox:10,q:12,exp:"2027-05-01"},
+  {n:"Amoxillin 250 Susp",c:"مضاد حيوي",s:8300,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Amilox 500 mg",c:"مضاد حيوي",s:56400,stripsPerBox:10,q:8,exp:"2027-06-01"},
+  {n:"Actipenem 1g Inj",c:"مضاد حيوي",s:26000,stripsPerBox:1,q:10,exp:"2027-03-01"},
+  {n:"Ciprozal 500 mg",c:"مضاد حيوي",s:8300,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Ultraflox 500 mg",c:"مضاد حيوي",s:50000,stripsPerBox:10,q:8,exp:"2027-06-01"},
+  {n:"Levo 500 mg",c:"مضاد حيوي",s:9600,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Aminidazol 500 mg",c:"مضاد حيوي",s:86700,stripsPerBox:10,q:5,exp:"2027-06-01"},
+  {n:"Trichocid 500 mg",c:"مضاد حيوي",s:60400,stripsPerBox:10,q:6,exp:"2027-06-01"},
+  {n:"Scolexin 500 Caps",c:"مضاد حيوي",s:108800,stripsPerBox:10,q:4,exp:"2027-06-01"},
+  {n:"Azinil 500 mg",c:"مضاد حيوي",s:5400,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Keflen 125 Susp",c:"مضاد حيوي",s:6900,stripsPerBox:1,q:15,exp:"2027-04-01"},
+  {n:"Megamox 625",c:"مضاد حيوي",s:12500,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Amidol Extra 500 mg",c:"مسكن / خافض حرارة",s:5800,stripsPerBox:10,q:50,exp:"2027-08-01"},
+  {n:"Azadol Extra 500 mg",c:"مسكن / خافض حرارة",s:7500,stripsPerBox:10,q:40,exp:"2027-08-01"},
+  {n:"Paramol 500 mg",c:"مسكن / خافض حرارة",s:110000,stripsPerBox:10,q:3,exp:"2027-08-01"},
+  {n:"Polymol 500 mg",c:"مسكن / خافض حرارة",s:177500,stripsPerBox:10,q:3,exp:"2027-08-01"},
+  {n:"Pyredol Extra 500 mg",c:"مسكن / خافض حرارة",s:6300,stripsPerBox:10,q:35,exp:"2027-08-01"},
+  {n:"Pyredol Syrup",c:"مسكن / خافض حرارة",s:7100,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Cetal Extra 500 mg",c:"مسكن / خافض حرارة",s:7000,stripsPerBox:10,q:30,exp:"2027-08-01"},
+  {n:"Cetal Cold & Flu",c:"مسكن / خافض حرارة",s:7300,stripsPerBox:10,q:25,exp:"2027-08-01"},
+  {n:"Bren 400 mg Ibuprofen",c:"مسكن / خافض حرارة",s:18100,stripsPerBox:10,q:20,exp:"2027-07-01"},
+  {n:"Azaflam K 50 mg",c:"مسكن / خافض حرارة",s:7200,stripsPerBox:10,q:25,exp:"2027-07-01"},
+  {n:"Difisal SR 100 mg",c:"مسكن / خافض حرارة",s:12700,stripsPerBox:10,q:20,exp:"2027-07-01"},
+  {n:"Mobizal 15 mg",c:"مسكن / خافض حرارة",s:12900,stripsPerBox:10,q:20,exp:"2027-07-01"},
+  {n:"Mobizal 7.5 mg",c:"مسكن / خافض حرارة",s:9000,stripsPerBox:10,q:20,exp:"2027-07-01"},
+  {n:"Amiprofen Susp",c:"مسكن / خافض حرارة",s:6300,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Unidol 500 mg",c:"مسكن / خافض حرارة",s:9000,stripsPerBox:10,q:30,exp:"2027-08-01"},
+  {n:"Nopain 20 mg Inj",c:"مسكن / خافض حرارة",s:4800,stripsPerBox:1,q:15,exp:"2027-03-01"},
+  {n:"Amilosan 50 mg",c:"ضغط / قلب",s:7500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amilosan H 50/12.5",c:"ضغط / قلب",s:7500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Candestan 16 mg",c:"ضغط / قلب",s:12300,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amlozal 5 mg",c:"ضغط / قلب",s:6300,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amlozal 10 mg",c:"ضغط / قلب",s:10100,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amidipin 10 mg",c:"ضغط / قلب",s:6200,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amicor 2.5 mg",c:"ضغط / قلب",s:5500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Azapril 5 mg",c:"ضغط / قلب",s:10500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Azapril 10 mg",c:"ضغط / قلب",s:12600,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Azapril 20 mg",c:"ضغط / قلب",s:16800,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Linopril 10 mg",c:"ضغط / قلب",s:29200,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Cozal 50 mg Losartan",c:"ضغط / قلب",s:16400,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Valsartan 160/10",c:"ضغط / قلب",s:21400,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Vilican H 80/12.5",c:"ضغط / قلب",s:15000,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Atorvazal 20 mg",c:"ضغط / قلب",s:13200,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Atorvazal 40 mg",c:"ضغط / قلب",s:18800,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Rozal 10 mg",c:"ضغط / قلب",s:15000,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Rozal 20 mg",c:"ضغط / قلب",s:16300,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Aspicor 75 mg",c:"ضغط / قلب",s:4500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Amiformin 500 mg",c:"سكري",s:7300,stripsPerBox:10,q:40,exp:"2027-06-01"},
+  {n:"Amiformin 850 mg",c:"سكري",s:10500,stripsPerBox:10,q:40,exp:"2027-06-01"},
+  {n:"Azaformin 500 mg",c:"سكري",s:11900,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Azaformin 850 mg",c:"سكري",s:13300,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Glemizal 3 mg",c:"سكري",s:15700,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Glemizal 4 mg",c:"سكري",s:18000,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Glipra 2 mg",c:"سكري",s:7500,stripsPerBox:10,q:25,exp:"2027-06-01"},
+  {n:"Vildascot M 50/850",c:"سكري",s:19400,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Diavox Tab",c:"سكري",s:31300,stripsPerBox:10,q:12,exp:"2027-06-01"},
+  {n:"Pantam 40 mg Tabs",c:"معدة / هضم",s:9700,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Pantam 40 mg Inj",c:"معدة / هضم",s:6100,stripsPerBox:1,q:20,exp:"2027-03-01"},
+  {n:"Omefiz 20 mg",c:"معدة / هضم",s:5500,stripsPerBox:10,q:30,exp:"2027-06-01"},
+  {n:"Esomez 20 mg",c:"معدة / هضم",s:10800,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Esomez 40 mg",c:"معدة / هضم",s:12800,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Amigel Chewable",c:"معدة / هضم",s:41200,stripsPerBox:10,q:10,exp:"2027-06-01"},
+  {n:"Amigel Tab 500",c:"معدة / هضم",s:29400,stripsPerBox:10,q:10,exp:"2027-06-01"},
+  {n:"Mucogel Syrup",c:"معدة / هضم",s:13500,stripsPerBox:1,q:15,exp:"2027-04-01"},
+  {n:"Colospasmin 135 mg",c:"معدة / هضم",s:8100,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Colospasmin Forte",c:"معدة / هضم",s:15900,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Peridon Syrup",c:"معدة / هضم",s:4400,stripsPerBox:1,q:15,exp:"2027-04-01"},
+  {n:"Vomilex 10 mg",c:"معدة / هضم",s:11700,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Amither LDS 80/480",c:"ملاريا",s:7000,stripsPerBox:10,q:30,exp:"2027-05-01"},
+  {n:"Amither L 20/120",c:"ملاريا",s:8300,stripsPerBox:10,q:30,exp:"2027-05-01"},
+  {n:"Lumiart 80/480",c:"ملاريا",s:7500,stripsPerBox:10,q:30,exp:"2027-05-01"},
+  {n:"Fantem 20/120",c:"ملاريا",s:8300,stripsPerBox:10,q:30,exp:"2027-05-01"},
+  {n:"Amisunate 60 mg Inj",c:"ملاريا",s:9500,stripsPerBox:1,q:15,exp:"2027-03-01"},
+  {n:"Amisunate 120 mg Inj",c:"ملاريا",s:11800,stripsPerBox:1,q:15,exp:"2027-03-01"},
+  {n:"Amilyn DM Syrup",c:"كحة / حساسية",s:6800,stripsPerBox:1,q:25,exp:"2027-04-01"},
+  {n:"Amilyn Expectorant",c:"كحة / حساسية",s:6800,stripsPerBox:1,q:25,exp:"2027-04-01"},
+  {n:"Amilyn Paediatric",c:"كحة / حساسية",s:6800,stripsPerBox:1,q:25,exp:"2027-04-01"},
+  {n:"Amihistin 4 mg",c:"كحة / حساسية",s:30400,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Amihistin Syrup",c:"كحة / حساسية",s:5000,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Loratin 10 mg",c:"كحة / حساسية",s:18300,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Histacet 10 mg",c:"كحة / حساسية",s:7800,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Zimat Cetirizine",c:"كحة / حساسية",s:12300,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Montiget 4 mg",c:"كحة / حساسية",s:34500,stripsPerBox:10,q:12,exp:"2027-06-01"},
+  {n:"Montiget 5 mg",c:"كحة / حساسية",s:43800,stripsPerBox:10,q:10,exp:"2027-06-01"},
+  {n:"Amibutamol 4 mg",c:"كحة / حساسية",s:33500,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"Bonair Inhaler",c:"كحة / حساسية",s:26900,stripsPerBox:1,q:10,exp:"2027-05-01"},
+  {n:"Folic Acid 5 mg",c:"فيتامينات",s:80700,stripsPerBox:10,q:5,exp:"2027-06-01"},
+  {n:"Haematin Syrup",c:"فيتامينات",s:7800,stripsPerBox:1,q:20,exp:"2027-04-01"},
+  {n:"Fe-Ferrol Caps",c:"فيتامينات",s:9400,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Pregnavox Tab",c:"فيتامينات",s:30000,stripsPerBox:10,q:12,exp:"2027-06-01"},
+  {n:"Mammy Care Tab",c:"فيتامينات",s:27500,stripsPerBox:10,q:12,exp:"2027-06-01"},
+  {n:"Pedevit Caps",c:"فيتامينات",s:6300,stripsPerBox:10,q:20,exp:"2027-06-01"},
+  {n:"Vit C Conical",c:"فيتامينات",s:18800,stripsPerBox:10,q:15,exp:"2027-06-01"},
+  {n:"All Vitamin",c:"فيتامينات",s:22300,stripsPerBox:10,q:12,exp:"2027-06-01"},
+  {n:"Carnitine Fort",c:"فيتامينات",s:96300,stripsPerBox:10,q:5,exp:"2027-06-01"},
+  {n:"Ferovital XT Syrup",c:"فيتامينات",s:9800,stripsPerBox:1,q:15,exp:"2027-04-01"},
+  {n:"Fusiderm Cream",c:"كريمات / قطرات",s:13100,stripsPerBox:1,q:20,exp:"2027-05-01"},
+  {n:"Fusiderm B Cream",c:"كريمات / قطرات",s:22500,stripsPerBox:1,q:15,exp:"2027-05-01"},
+  {n:"Tetracycline Eye Oint",c:"كريمات / قطرات",s:3800,stripsPerBox:1,q:20,exp:"2027-05-01"},
+  {n:"Trix Drop Eye",c:"كريمات / قطرات",s:7900,stripsPerBox:1,q:15,exp:"2027-04-01"},
+  {n:"Liocaine Gel 30g",c:"كريمات / قطرات",s:31400,stripsPerBox:1,q:10,exp:"2027-05-01"},
+  {n:"Volgesic Plus Cream",c:"كريمات / قطرات",s:6900,stripsPerBox:1,q:15,exp:"2027-05-01"},
+  {n:"Honey Cure Oint",c:"كريمات / قطرات",s:51500,stripsPerBox:1,q:5,exp:"2027-05-01"},
+  {n:"Acretin 0.05%",c:"كريمات / قطرات",s:22600,stripsPerBox:1,q:10,exp:"2027-05-01"},
+  {n:"Ketonaz Shampoo",c:"كريمات / قطرات",s:31300,stripsPerBox:1,q:8,exp:"2027-05-01"},
+  {n:"Cannula 20",c:"مستلزمات",s:98400,stripsPerBox:1,q:2,exp:"2028-01-01"},
+  {n:"Water for Injection 10ml",c:"مستلزمات",s:550,stripsPerBox:1,q:50,exp:"2028-01-01"},
+  {n:"Myfix Adult Diaper L",c:"مستلزمات",s:220300,stripsPerBox:1,q:2,exp:"2028-01-01"},
+  {n:"Myfix Baby Diaper 2",c:"مستلزمات",s:55600,stripsPerBox:1,q:4,exp:"2028-01-01"},
+  {n:"Infusion Set",c:"مستلزمات",s:1500,stripsPerBox:1,q:20,exp:"2028-01-01"}
+];
+
+function safeLoad(key, fallback){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed !== null && parsed !== undefined ? parsed : fallback;
+  }catch(e){
+    return fallback;
+  }
+}
+
+let items = safeLoad('ph_items', null);
+if(!Array.isArray(items) || items.length === 0){
+  items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+}
+let sales = safeLoad('ph_sales', []);
+if(!Array.isArray(sales)) sales = [];
+let bankTx = safeLoad('ph_bank', []);
+if(!Array.isArray(bankTx)) bankTx = [];
+let compDebts = safeLoad('ph_comp_debts', []);
+if(!Array.isArray(compDebts)) compDebts = [];
+let settings = safeLoad('ph_set', {
+  name:"صيدليتي",
+  phone:"",
+  alertPhone:"",
+  address:"",
+  aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾",
+  gasUrl:""
+});
+let lastAutoBackupDate = localStorage.getItem('ph_last_pdf_date') || '';
+let lastDriveSyncDate = localStorage.getItem('ph_last_drive_date') || '';
+let lastExpiryAlertDate = localStorage.getItem('ph_last_exp_alert') || '';
+let latestAlertMessage = '';
+let cart = [];
+let selectedCat = '';
+let topPeriod = 'day';
+let editingIdx = null;
+let deferredPrompt = null;
+
+function save(){
+  try{
+    localStorage.setItem('ph_items', JSON.stringify(items));
+    localStorage.setItem('ph_sales', JSON.stringify(sales));
+    localStorage.setItem('ph_bank', JSON.stringify(bankTx));
+    localStorage.setItem('ph_comp_debts', JSON.stringify(compDebts));
+    localStorage.setItem('ph_set', JSON.stringify(settings));
+  }catch(e){}
+}
+
+function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+
+function daysUntilExp(expStr){
+  if(!expStr) return null;
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  const exp = new Date(expStr + 'T00:00:00');
+  if(isNaN(exp.getTime())) return null;
+  return Math.ceil((exp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function getExpiryWarnings(){
+  const expired = [];
+  const soon = [];
+  items.forEach(it => {
+    const d = daysUntilExp(it.exp);
+    if(d === null) return;
+    if(d < 0) expired.push(`${it.n} (منتهي: ${it.exp})`);
+    else if(d <= 30) soon.push(`${it.n} (ينتهي خلال ${d} يوم)`);
+  });
+  return { expired, soon };
+}
+
+function triggerLocalNotification(title, body){
+  latestAlertMessage = `${title}\n${body}`;
+  const banner = document.getElementById('alertBox');
+  const txt = document.getElementById('alertText');
+  if(banner && txt){
+    txt.innerHTML = `<b>${title}</b> — ${body}`;
+    banner.classList.remove('hidden');
+  }
+  if("Notification" in window && Notification.permission === "granted"){
+    try{ new Notification(title, { body }); }catch(e){}
+  }
+}
+
+function sendAlertsToPhone(){
+  const rawPhone = (settings.alertPhone || settings.phone || '').replace(/[^\d]/g, '');
+  const msg = latestAlertMessage || `تنبيه نظام ${settings.name || 'صيدليتي'} (${todayISO()})`;
+  if(!rawPhone){
+    alert('أضف رقم الهاتف لتلقي التنبيهات في صفحة الإعدادات أولاً.');
+    return;
+  }
+  window.open(`https://wa.me/${rawPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function checkExpiryAlerts(manual){
+  const { expired, soon } = getExpiryWarnings();
+  if(!expired.length && !soon.length) return;
+  const td = todayISO();
+  if(!manual && lastExpiryAlertDate === td) return;
+  const parts = [];
+  if(expired.length) parts.push(`أدوية منتهية (${expired.length}): ${expired.slice(0,4).join('، ')}`);
+  if(soon.length) parts.push(`قاربت على الانتهاء (${soon.length}): ${soon.slice(0,4).join('، ')}`);
+  triggerLocalNotification('تنبيه صلاحية الأدوية', parts.join(' | '));
+  lastExpiryAlertDate = td;
+  localStorage.setItem('ph_last_exp_alert', td);
+}
+
+function populateSettingsInputs(){
+  document.getElementById('sName').value = settings.name || '';
+  document.getElementById('sPhone').value = settings.phone || '';
+  document.getElementById('sAlertPhone').value = settings.alertPhone || '';
+  document.getElementById('sAddress').value = settings.address || '';
+  document.getElementById('sAya').value = settings.aya || '';
+  document.getElementById('sGasUrl').value = settings.gasUrl || '';
+}
+
+function show(id, btn){
+  document.querySelectorAll('.wrap > div').forEach(d => {
+    if(d.id !== 'alertBox') d.classList.add('hidden');
+  });
+  const target = document.getElementById(id);
+  if(target) target.classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  if(id === 'inv') renderInv(document.getElementById('invSearch')?.value || '');
+  if(id === 'rep') renderRep();
+  if(id === 'debts') renderDebts();
+  if(id === 'compDebts') renderCompDebts();
+  if(id === 'sale') renderSale();
+  if(id === 'set') populateSettingsInputs();
+  renderDash();
+}
+
+function fillCategoriesUI(){
+  const sel = document.getElementById('nCat');
+  if(sel){
+    sel.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  const wrap = document.getElementById('catButtons');
+  if(wrap){
+    wrap.innerHTML = CATEGORIES.map(c => {
+      const act = selectedCat === c ? 'active' : '';
+      return `<button type="button" class="cat-pill ${act}" data-cat="${encodeURIComponent(c)}" onclick="selectCategory(decodeURIComponent(this.dataset.cat))">${c}</button>`;
+    }).join('');
+  }
+}
+
+function selectCategory(cat){
+  selectedCat = selectedCat === cat ? '' : cat;
+  fillCategoriesUI();
+  renderSale();
+}
+
+function stockTotalValue(){
+  return items.reduce((sum, it) => sum + (Number(it.s||0) * Number(it.q||0)), 0);
+}
+
+function setTopPeriod(p, btn){
+  topPeriod = p;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderTopSales();
+}
+
+function renderTopSales(){
+  const now = new Date();
+  const daysLimit = topPeriod === 'day' ? 1 : topPeriod === 'week' ? 7 : 30;
+  const minDate = new Date(now.getTime() - daysLimit * 24 * 60 * 60 * 1000).toISOString().slice(0,10);
+  const filtered = sales.filter(s => s.date >= minDate);
+  const cnt = {};
+  filtered.forEach(s => (s.items||[]).forEach(it => {
+    cnt[it.n] = (cnt[it.n]||0) + Number(it.qtyBoxes || it.qty || 1);
+  }));
+  const rows = Object.entries(cnt).sort((a,b) => b[1] - a[1]).slice(0,5);
+  document.getElementById('topList').innerHTML = rows.length
+    ? rows.map(e => `<div style="padding:4px 0">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('')
+    : 'لا توجد مبيعات في هذه الفترة';
+}
+
+function renderDash(){
+  const td = todayISO();
+  const t = sales.filter(s => s.date === td);
+  const sumT = t.reduce((a,s) => a + Number(s.total||0), 0);
+  const { expired, soon } = getExpiryWarnings();
+  const lowItems = items.filter(i => Number(i.q) <= 5);
+  const alertCount = new Set([
+    ...lowItems.map(i => i.n),
+    ...items.filter(i => { const d = daysUntilExp(i.exp); return d !== null && d <= 30; }).map(i => i.n)
+  ]).size;
+  const compRemTotal = compDebts.reduce((a,c) => a + Number(c.remaining||0), 0);
+
+  document.getElementById('dToday').textContent = fmt(sumT);
+  document.getElementById('dTodayN').textContent = t.length + ' فاتورة';
+  document.getElementById('dStockVal').textContent = fmt(stockTotalValue());
+  document.getElementById('dItems').textContent = items.length + ' صنف';
+  document.getElementById('dCompRem').textContent = fmt(compRemTotal);
+  document.getElementById('dCompCnt').textContent = compDebts.length + ' سجل';
+  document.getElementById('dLow').textContent = alertCount + ' صنف';
+
+  document.getElementById('phName').textContent = '💊 ' + (settings.name || 'صيدليتي');
+  document.getElementById('phAya').textContent = settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾';
+
+  const lines = [];
+  expired.forEach(x => lines.push(`<div class="low">⛔ منتهي: ${x}</div>`));
+  soon.forEach(x => lines.push(`<div style="color:#b45309;font-weight:700">⏳ قارب الانتهاء: ${x}</div>`));
+  lowItems.forEach(i => lines.push(`<div>⚠️ ناقص: ${i.n} - المتبقي ${i.q}</div>`));
+  document.getElementById('lowList').innerHTML = lines.length ? lines.join('') : '✅ المخزون والصلاحية بحالة جيدة';
+  renderTopSales();
+}
+
+function getStripPrice(it){
+  const spb = Number(it.stripsPerBox || 10);
+  if(spb <= 1) return Number(it.s || 0);
+  return Math.round(Number(it.s || 0) / spb);
+}
+
+function renderSale(){
+  const q = (document.getElementById('search')?.value || '').trim().toLowerCase();
+  const listEl = document.getElementById('saleList');
+  if(!listEl) return;
+  if(!q && !selectedCat){
+    listEl.innerHTML = '<div style="text-align:center;color:#0369a1;padding:12px;background:#f0f9ff;border-radius:10px">اختر نوعاً من الأعلى أو اكتب اسم الدواء لعرض القائمة</div>';
+    return;
+  }
+  const matches = items.filter(it => {
+    const okCat = !selectedCat || it.c === selectedCat;
+    const okQ = !q || it.n.toLowerCase().includes(q);
+    return okCat && okQ;
+  });
+
+  listEl.innerHTML = matches.length ? matches.map(it => {
+    const idx = items.indexOf(it);
+    const spb = Number(it.stripsPerBox || 10);
+    const stripPrice = getStripPrice(it);
+    return `
+      <div class="item" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <b>${it.n}</b><br>
+            <span class="cat">${it.c}</span> • <span class="${it.q<=5?'low':''}">متوفر: ${it.q} علبة</span>
+          </div>
+          <div style="text-align:left">
+            <b>علبة: ${fmt(it.s)}</b><br>
+            ${spb > 1 ? `<small style="color:#0369a1">شريط: ${fmt(stripPrice)}</small>` : ''}
+          </div>
+        </div>
+        <div class="unit-bar">
+          <button type="button" class="btn2" onclick="addSaleItem(${idx},'box',1)">+ 1 علبة</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',1)">1 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',2)">2 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',3)">3 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',4)">4 شريط</button>
+          <button type="button" class="unit-btn" onclick="addSaleItem(${idx},'strip',5)">5 شريط</button>
+        </div>
+      </div>
+    `;
+  }).join('') : '<div style="text-align:center;color:#64748b;padding:10px">لا توجد أدوية مطابقة</div>';
+}
+
+function addSaleItem(idx, mode, count){
+  const it = items[idx];
+  if(!it || Number(it.q) <= 0) return alert('الصنف غير متوفر في المخزون');
+  const spb = Number(it.stripsPerBox || 10);
+  const qtyBoxes = mode === 'box' ? Number(count) : (spb > 1 ? Number(count)/spb : Number(count));
+  const unitPrice = mode === 'box' ? Number(it.s) : getStripPrice(it);
+  const unitLabel = mode === 'box' ? 'علبة' : 'شريط';
+
+  const currentInCartBoxes = cart.filter(c => c.idx === idx).reduce((s,c) => s + c.qtyBoxes, 0);
+  if(currentInCartBoxes + qtyBoxes > Number(it.q) + 0.0001){
+    return alert('الكمية المطلوبة أكبر من المتوفر في المخزون');
+  }
+
+  const existing = cart.find(c => c.idx === idx && c.mode === mode);
+  if(existing){
+    existing.count += count;
+    existing.qtyBoxes += qtyBoxes;
+    existing.lineTotal = Math.round(existing.count * existing.unitPrice);
+  }else{
+    cart.push({
+      idx,
+      name: it.n,
+      mode,
+      unitLabel,
+      count,
+      unitPrice,
+      qtyBoxes,
+      lineTotal: Math.round(count * unitPrice)
+    });
+  }
+  renderCart();
+}
+
+function renderCart(){
+  const el = document.getElementById('cart');
+  if(!cart.length){
+    el.innerHTML = '<div style="color:#64748b;padding:8px">السلة فارغة</div>';
+    document.getElementById('total').textContent = 'الإجمالي: 0 ج';
+    return;
+  }
+  el.innerHTML = cart.map((c,i) => `
+    <div class="item">
+      <div>
+        <b>${c.name}</b> <span class="cat">[${c.count} ${c.unitLabel}]</span><br>
+        <small>${fmt(c.unitPrice)} × ${c.count} = <b>${fmt(c.lineTotal)}</b></small>
+      </div>
+      <button type="button" class="btnD" onclick="rmCart(${i})">حذف</button>
+    </div>
+  `).join('');
+  const tot = cart.reduce((s,c) => s + c.lineTotal, 0);
+  document.getElementById('total').textContent = 'الإجمالي: ' + fmt(tot);
+}
+
+function rmCart(i){ cart.splice(i,1); renderCart(); }
+function clearCart(){ cart = []; renderCart(); }
+
+function checkout(){
+  if(!cart.length) return alert('السلة فارغة');
+  const pay = document.getElementById('payType').value;
+  const cust = (document.getElementById('custName').value || '').trim() || (pay === 'دين' ? 'زبون آجل' : 'زبون نقدي');
+  const phone = (document.getElementById('custPhone').value || '').trim();
+  const tot = cart.reduce((s,c) => s + c.lineTotal, 0);
+  const invNo = 'INV-' + String(sales.length + 101).padStart(4,'0');
+  const inv = {
+    id: invNo,
+    date: todayISO(),
+    time: new Date().toLocaleTimeString('ar-EG'),
+    cust,
+    phone,
+    pay,
+    total: tot,
+    items: cart.map(c => ({
+      n: c.name,
+      unit: c.unitLabel,
+      qty: c.count,
+      price: c.unitPrice,
+      lineTotal: c.lineTotal,
+      qtyBoxes: c.qtyBoxes
+    }))
+  };
+
+  cart.forEach(c => {
+    items[c.idx].q = Math.max(0, Number((Number(items[c.idx].q) - c.qtyBoxes).toFixed(3)));
+  });
+
+  sales.unshift(inv);
+  cart = [];
+  document.getElementById('custName').value = '';
+  document.getElementById('custPhone').value = '';
+  save();
+  renderCart();
+  renderSale();
+  renderInv(document.getElementById('invSearch')?.value || '');
+  renderDash();
+  openSalesInvoice(0);
+}
+
+function renderInv(q){
+  const totEl = document.getElementById('invTotalValue');
+  if(totEl) totEl.textContent = fmt(stockTotalValue());
+  const bodyEl = document.getElementById('invBody');
+  if(!bodyEl) return;
+  const term = (q || '').trim().toLowerCase();
+  const list = items.filter(i => !term || i.n.toLowerCase().includes(term) || i.c.toLowerCase().includes(term));
+  bodyEl.innerHTML = list.map(it => {
+    const idx = items.indexOf(it);
+    return `
+      <tr>
+        <td><b>${it.n}</b></td>
+        <td>${it.c}</td>
+        <td>${fmt(it.s)}</td>
+        <td class="${Number(it.q)<=5?'low':''}">${it.q}</td>
+        <td>
+          <button type="button" class="btn2" onclick="startEditDrug(${idx})">تعديل</button>
+          <button type="button" class="btnD" onclick="delItem(${idx})">حذف</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function startEditDrug(idx){
+  editingIdx = idx;
+  const it = items[idx];
+  document.getElementById('editDrugName').textContent = it.n;
+  document.getElementById('editPrice').value = it.s;
+  document.getElementById('editQty').value = it.q;
+  document.getElementById('editBox').classList.remove('hidden');
+  document.getElementById('editBox').scrollIntoView({behavior:'smooth'});
+}
+
+function cancelEditDrug(){
+  editingIdx = null;
+  document.getElementById('editBox').classList.add('hidden');
+}
+
+function saveEditDrug(){
+  if(editingIdx === null) return;
+  const newPrice = Number(document.getElementById('editPrice').value);
+  const newQty = Number(document.getElementById('editQty').value);
+  if(!(newPrice > 0) || isNaN(newQty) || newQty < 0) return alert('أدخل سعراً وكمية صحيحة');
+  items[editingIdx].s = newPrice;
+  items[editingIdx].q = newQty;
+  save();
+  cancelEditDrug();
+  renderInv(document.getElementById('invSearch')?.value || '');
+  renderSale();
+  renderDash();
+  alert('تم تحديث السعر والكمية ✅');
+}
+
+function delItem(i){
+  if(confirm('هل تريد حذف ' + items[i].n + ' ؟')){
+    items.splice(i, 1);
+    save();
+    renderInv(document.getElementById('invSearch')?.value || '');
+    renderDash();
+  }
+}
+
+function addDrug(){
+  const n = document.getElementById('nName').value.trim();
+  const c = document.getElementById('nCat').value;
+  const s = Number(document.getElementById('nSell').value);
+  const stripsPerBox = Number(document.getElementById('nStrips').value) || 10;
+  const q = Number(document.getElementById('nQty').value) || 0;
+  const exp = document.getElementById('nExp').value || '2027-12-31';
+  if(!n || !(s > 0)) return alert('أدخل اسم الدواء وسعر البيع');
+  items.unshift({n, c, s, stripsPerBox, q, exp});
+  save();
+  document.getElementById('nName').value = '';
+  document.getElementById('nSell').value = '';
+  document.getElementById('nQty').value = '';
+  alert('تمت إضافة الدواء ✅');
+  show('inv', document.querySelectorAll('nav button')[2]);
+}
+
+function addBankTx(){
+  const sender = document.getElementById('bSender').value.trim() || 'عميل بنكك';
+  const phone = document.getElementById('bPhone').value.trim() || 'غير محدد';
+  const amount = Number(document.getElementById('bAmount').value);
+  const note = document.getElementById('bNote').value.trim() || 'تحويل بنكك';
+  if(!(amount > 0)) return alert('أدخل مبلغ المعاملة');
+  const tx = {
+    id: 'BNK-' + String(bankTx.length + 101).padStart(4,'0'),
+    date: todayISO(),
+    time: new Date().toLocaleTimeString('ar-EG'),
+    sender,
+    phone,
+    amount,
+    note,
+    channel: 'بنكك'
+  };
+  bankTx.unshift(tx);
+  save();
+  document.getElementById('bSender').value = '';
+  document.getElementById('bPhone').value = '';
+  document.getElementById('bAmount').value = '';
+  document.getElementById('bNote').value = '';
+  openBankInvoice(0);
+}
+
+function renderDebts(){
+  const debts = sales.filter(s => s.pay === 'دين');
+  const grouped = {};
+  debts.forEach(d => {
+    const key = d.cust;
+    if(!grouped[key]) grouped[key] = {name: d.cust, phone: d.phone || '', total: 0, records: []};
+    grouped[key].total += Number(d.total || 0);
+    if(d.phone && !grouped[key].phone) grouped[key].phone = d.phone;
+    grouped[key].records.push(d);
+  });
+  const list = Object.values(grouped);
+  document.getElementById('debtList').innerHTML = list.length ? list.map(g => `
+    <div class="item">
+      <div>
+        <button type="button" class="link-btn" data-dname="${encodeURIComponent(g.name)}" onclick="showDebtDetails(decodeURIComponent(this.dataset.dname))">${g.name}</button><br>
+        <small style="color:#475569">هاتف: ${g.phone || 'غير مسجل'} • عدد الفواتير: ${g.records.length}</small>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <b>${fmt(g.total)}</b>
+        <button type="button" class="btnD" data-dname="${encodeURIComponent(g.name)}" onclick="delCustomerDebtAll(decodeURIComponent(this.dataset.dname))">حذف</button>
+      </div>
+    </div>
+  `).join('') : 'لا توجد ديون مسجلة ✅';
+}
+
+function delCustomerDebtAll(name){
+  if(!confirm('هل تريد حذف جميع ديون الزبون (' + name + ') ؟')) return;
+  sales = sales.filter(s => !(s.pay === 'دين' && s.cust === name));
+  save();
+  renderDebts();
+  renderDash();
+  document.getElementById('debtDetailsCard').classList.add('hidden');
+}
+
+function delSingleDebtRecord(invId, custName){
+  if(!confirm('هل تريد حذف سجل الدين (' + invId + ') ؟')) return;
+  sales = sales.filter(s => !(s.pay === 'دين' && s.id === invId));
+  save();
+  renderDebts();
+  renderDash();
+  const remaining = sales.filter(s => s.pay === 'دين' && s.cust === custName);
+  if(remaining.length){
+    showDebtDetails(custName);
+  }else{
+    document.getElementById('debtDetailsCard').classList.add('hidden');
+  }
+}
+
+function showDebtDetails(name){
+  const records = sales.filter(s => s.pay === 'دين' && s.cust === name);
+  const total = records.reduce((a,r) => a + Number(r.total || 0), 0);
+  const phone = records.find(r => r.phone)?.phone || 'غير مسجل';
+  document.getElementById('debtPersonTitle').textContent = `${name} (إجمالي الدين: ${fmt(total)})`;
+  document.getElementById('debtPersonPhone').textContent = `رقم الهاتف: ${phone}`;
+  document.getElementById('debtPersonBody').innerHTML = records.map(r => `
+    <div class="item" style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <b>فاتورة ${r.id||''} — ${r.date} (${r.time})</b>
+        <div style="display:flex;align-items:center;gap:8px">
+          <b>${fmt(r.total)}</b>
+          <button type="button" class="btnD" data-invid="${encodeURIComponent(r.id||'')}" data-cname="${encodeURIComponent(name)}" onclick="delSingleDebtRecord(decodeURIComponent(this.dataset.invid), decodeURIComponent(this.dataset.cname))">حذف</button>
+        </div>
+      </div>
+      <div style="font-size:13px;color:#334155;margin-top:4px">
+        الأصناف: ${(r.items||[]).map(x => `${x.n} [${x.qty} ${x.unit||'علبة'}]`).join(' ، ')}
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('debtDetailsCard').classList.remove('hidden');
+  document.getElementById('debtDetailsCard').scrollIntoView({behavior:'smooth'});
+}
+
+function calcCompanyRemaining(){
+  const tot = Number(document.getElementById('cTotal')?.value || 0);
+  const paid = Number(document.getElementById('cPaid')?.value || 0);
+  const rem = Math.max(0, tot - paid);
+  const disp = document.getElementById('cAutoRemDisplay');
+  if(disp) disp.textContent = fmt(rem);
+  return rem;
+}
+
+function addCompanyDebt(){
+  const company = (document.getElementById('cName').value || '').trim();
+  const totalAmount = Number(document.getElementById('cTotal').value || 0);
+  const paid = Number(document.getElementById('cPaid').value || 0);
+  const date = document.getElementById('cDate').value || todayISO();
+  if(!company) return alert('أدخل اسم الشركة');
+  if(totalAmount <= 0) return alert('أدخل المبلغ الكلي');
+  if(paid < 0 || paid > totalAmount) return alert('المبلغ المدفوع يجب أن يكون بين 0 والمبلغ الكلي');
+  const remaining = Math.max(0, totalAmount - paid);
+  compDebts.unshift({
+    id: 'CMP-' + String(compDebts.length + 101).padStart(4,'0'),
+    company,
+    totalAmount,
+    paid,
+    remaining,
+    date
+  });
+  save();
+  document.getElementById('cName').value = '';
+  document.getElementById('cTotal').value = '';
+  document.getElementById('cPaid').value = '';
+  calcCompanyRemaining();
+  renderCompDebts();
+  renderDash();
+  alert('تم حفظ مديونية الشركة ✅');
+}
+
+function payCompanyDebt(idx){
+  const rec = compDebts[idx];
+  if(!rec) return;
+  const val = prompt(`المتبقي لشركة (${rec.company}): ${rec.remaining}\nأدخل مبلغ الدفعة الجديدة:`);
+  if(val === null) return;
+  const payAmt = Number(val);
+  if(!(payAmt > 0)) return alert('أدخل مبلغاً صحيحاً');
+  const actualPay = Math.min(Number(rec.remaining || 0), payAmt);
+  rec.paid = Number(rec.paid || 0) + actualPay;
+  rec.remaining = Math.max(0, Number(rec.remaining || 0) - actualPay);
+  if(rec.totalAmount === undefined) rec.totalAmount = Number(rec.paid) + Number(rec.remaining);
+  save();
+  renderCompDebts();
+  renderDash();
+  if(!document.getElementById('compDetailsCard').classList.contains('hidden')){
+    showCompanyDetails(rec.company);
+  }
+}
+
+function delCompanyDebt(idx){
+  if(confirm('حذف سجل مديونية هذه الشركة؟')){
+    compDebts.splice(idx, 1);
+    save();
+    renderCompDebts();
+    renderDash();
+    document.getElementById('compDetailsCard').classList.add('hidden');
+  }
+}
+
+function renderCompDebts(){
+  const totalRem = compDebts.reduce((a,c) => a + Number(c.remaining||0), 0);
+  const totEl = document.getElementById('compTotalRem');
+  if(totEl) totEl.textContent = fmt(totalRem);
+  const body = document.getElementById('compDebtBody');
+  if(!body) return;
+  body.innerHTML = compDebts.length ? compDebts.map((c,i) => {
+    const totVal = c.totalAmount !== undefined ? Number(c.totalAmount) : (Number(c.paid||0) + Number(c.remaining||0));
+    return `
+      <tr>
+        <td><button type="button" class="link-btn" data-cname="${encodeURIComponent(c.company)}" onclick="showCompanyDetails(decodeURIComponent(this.dataset.cname))">${c.company}</button></td>
+        <td>${fmt(totVal)}</td>
+        <td>${fmt(c.paid)}</td>
+        <td class="${Number(c.remaining)>0?'low':''}">${fmt(c.remaining)}</td>
+        <td>${c.date}</td>
+        <td>
+          ${Number(c.remaining)>0 ? `<button type="button" class="btn2" onclick="payCompanyDebt(${i})">سداد</button>` : 'مسدد ✅'}
+          <button type="button" class="btnD" onclick="delCompanyDebt(${i})">حذف</button>
+        </td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b">لا توجد مديونيات مسجلة للشركات</td></tr>';
+}
+
+function showCompanyDetails(companyName){
+  const records = compDebts.filter(c => c.company === companyName);
+  const sumTot = records.reduce((a,c) => a + Number(c.totalAmount !== undefined ? c.totalAmount : (Number(c.paid||0) + Number(c.remaining||0))), 0);
+  const sumPaid = records.reduce((a,c) => a + Number(c.paid||0), 0);
+  const sumRem = records.reduce((a,c) => a + Number(c.remaining||0), 0);
+
+  document.getElementById('compDetailTitle').textContent = companyName;
+  document.getElementById('compDetailSummary').innerHTML = `إجمالي المبالغ: <b>${fmt(sumTot)}</b> • المدفوع: <b>${fmt(sumPaid)}</b> • المتبقي: <b class="${sumRem>0?'low':''}">${fmt(sumRem)}</b>`;
+  document.getElementById('compDetailBody').innerHTML = records.map(r => {
+    const rTot = r.totalAmount !== undefined ? Number(r.totalAmount) : (Number(r.paid||0) + Number(r.remaining||0));
+    return `
+      <div class="item">
+        <div>
+          <b>${r.id || 'سجل'} — التاريخ: ${r.date}</b><br>
+          <small style="color:#475569">الكلي: ${fmt(rTot)} • المدفوع: ${fmt(r.paid)}</small>
+        </div>
+        <b class="${Number(r.remaining)>0?'low':''}">المتبقي: ${fmt(r.remaining)}</b>
+      </div>
+    `;
+  }).join('');
+
+  const pdfBtn = document.getElementById('compPdfBtn');
+  if(pdfBtn){
+    pdfBtn.onclick = () => openCompanyStatementPdf(companyName);
+  }
+  document.getElementById('compDetailsCard').classList.remove('hidden');
+  document.getElementById('compDetailsCard').scrollIntoView({behavior:'smooth'});
+}
+
+function openCompanyStatementPdf(companyName){
+  const records = compDebts.filter(c => c.company === companyName);
+  if(!records.length) return;
+  const sumTot = records.reduce((a,c) => a + Number(c.totalAmount !== undefined ? c.totalAmount : (Number(c.paid||0) + Number(c.remaining||0))), 0);
+  const sumPaid = records.reduce((a,c) => a + Number(c.paid||0), 0);
+  const sumRem = records.reduce((a,c) => a + Number(c.remaining||0), 0);
+
+  const rowsHtml = records.map((r,i) => {
+    const rTot = r.totalAmount !== undefined ? Number(r.totalAmount) : (Number(r.paid||0) + Number(r.remaining||0));
+    return `
+      <tr>
+        <td>${i+1}</td>
+        <td>${r.date}</td>
+        <td>${fmt(rTot)}</td>
+        <td>${fmt(r.paid)}</td>
+        <td><b>${fmt(r.remaining)}</b></td>
+      </tr>
+    `;
+  }).join('');
+
+  document.getElementById('invPrintArea').innerHTML = `
+    <div class="inv-sheet">
+      <div class="inv-top">
+        <h2>${settings.name || 'صيدليتي'} — كشف مديونية شركة</h2>
+        <div class="inv-aya">${settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾'}</div>
+      </div>
+      <div class="inv-meta">
+        <div>
+          <div><b>الشركة / المورد:</b> ${companyName}</div>
+          <div><b>إجمالي المبالغ:</b> ${fmt(sumTot)}</div>
+        </div>
+        <div style="text-align:left">
+          <div><b>تاريخ الكشف:</b> ${todayISO()}</div>
+          <div><b>إجمالي المدفوع:</b> ${fmt(sumPaid)}</div>
+        </div>
+      </div>
+      <table class="inv-table">
+        <thead>
+          <tr><th>م</th><th>التاريخ</th><th>المبلغ الكلي</th><th>المدفوع</th><th>المتبقي</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="inv-sum-row">
+        <div><b>إجمالي المتبقي للشركة</b></div>
+        <div class="inv-total-badge">${fmt(sumRem)}</div>
+      </div>
+      <div class="inv-foot-grid">
+        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-contact">
+          <div>${settings.address || 'صيدلية معتمدة'}</div>
+          <div>${settings.phone || ''}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('invModal').classList.add('open');
+}
+
+function renderRep(){
+  const sEl = document.getElementById('salesInvList');
+  sEl.innerHTML = sales.length ? sales.slice(0,50).map((s,idx) => `
+    <div class="item">
+      <div>
+        <b>${s.id||'فاتورة'} — ${s.cust}</b> (${s.pay})<br>
+        <small style="color:#475569">${s.date} ${s.time} • هاتف: ${s.phone||'-'}</small>
+      </div>
+      <div style="text-align:left">
+        <b>${fmt(s.total)}</b><br>
+        <button type="button" class="btn2" style="margin-top:4px" onclick="openSalesInvoice(${idx})">عرض الفاتورة</button>
+      </div>
+    </div>
+  `).join('') : 'لا توجد فواتير مبيعات بعد';
+
+  const bEl = document.getElementById('bankInvList');
+  bEl.innerHTML = bankTx.length ? bankTx.slice(0,50).map((b,idx) => `
+    <div class="item">
+      <div>
+        <b>${b.id} — ${b.sender}</b> (بنكك)<br>
+        <small style="color:#475569">${b.date} ${b.time} • ${b.note}</small>
+      </div>
+      <div style="text-align:left">
+        <b>${fmt(b.amount)}</b><br>
+        <button type="button" class="btn2" style="margin-top:4px" onclick="openBankInvoice(${idx})">عرض الإيصال</button>
+      </div>
+    </div>
+  `).join('') : 'لا توجد معاملات بنكك مستقلة بعد';
+
+  document.getElementById('lastAutoBackup').textContent = lastAutoBackupDate || 'لم يتم بعد';
+  document.getElementById('lastDriveSync').textContent = lastDriveSyncDate || 'لم يتم بعد';
+}
+
+function openSalesInvoice(idx){
+  const inv = sales[idx];
+  if(!inv) return;
+  const rowsHtml = (inv.items||[]).map((it,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td style="text-align:right"><b>${it.n}</b> <small style="color:#0284c7">(${it.unit||'علبة'})</small></td>
+      <td>${fmt(it.price)}</td>
+      <td>${it.qty}</td>
+      <td><b>${fmt(it.lineTotal ?? (it.price * it.qty))}</b></td>
+    </tr>
+  `).join('');
+
+  document.getElementById('invPrintArea').innerHTML = `
+    <div class="inv-sheet">
+      <div class="inv-top">
+        <h2>${settings.name || 'صيدليتي'}</h2>
+        <div class="inv-aya">${settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾'}</div>
+      </div>
+      <div class="inv-meta">
+        <div>
+          <div><b>رقم الفاتورة:</b> ${inv.id || '-'}</div>
+          <div><b>العميل:</b> ${inv.cust}</div>
+          <div><b>الهاتف:</b> ${inv.phone || '-'}</div>
+        </div>
+        <div style="text-align:left">
+          <div><b>التاريخ:</b> ${inv.date}</div>
+          <div><b>الوقت:</b> ${inv.time}</div>
+          <div><b>طريقة الدفع:</b> ${inv.pay}</div>
+        </div>
+      </div>
+      <table class="inv-table">
+        <thead>
+          <tr><th>م</th><th>الصنف</th><th>السعر</th><th>الكمية</th><th>المجموع</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="inv-sum-row">
+        <div><b>المجموع</b></div>
+        <div class="inv-total-badge">${fmt(inv.total)}</div>
+      </div>
+      <div class="inv-foot-grid">
+        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-contact">
+          <div>${settings.address || 'صيدلية معتمدة'}</div>
+          <div>${settings.phone || ''}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('invModal').classList.add('open');
+}
+
+function openBankInvoice(idx){
+  const b = bankTx[idx];
+  if(!b) return;
+  document.getElementById('invPrintArea').innerHTML = `
+    <div class="inv-sheet">
+      <div class="inv-top">
+        <h2>${settings.name || 'صيدليتي'} — إيصال بنكك</h2>
+        <div class="inv-aya">${settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾'}</div>
+      </div>
+      <div class="inv-meta">
+        <div>
+          <div><b>رقم الإيصال:</b> ${b.id}</div>
+          <div><b>المرسل / العميل:</b> ${b.sender}</div>
+          <div><b>الهاتف / الحساب:</b> ${b.phone}</div>
+        </div>
+        <div style="text-align:left">
+          <div><b>التاريخ:</b> ${b.date}</div>
+          <div><b>الوقت:</b> ${b.time}</div>
+          <div><b>القناة:</b> بنكك (مستقلة عن المخزون)</div>
+        </div>
+      </div>
+      <table class="inv-table">
+        <thead>
+          <tr><th>م</th><th>بيان المعاملة</th><th>النوع</th><th>المبلغ</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td style="text-align:right"><b>${b.note}</b></td>
+            <td>معاملة مالية (بنكك)</td>
+            <td><b>${fmt(b.amount)}</b></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="inv-sum-row">
+        <div><b>إجمالي المعاملة</b></div>
+        <div class="inv-total-badge">${fmt(b.amount)}</div>
+      </div>
+      <div class="inv-foot-grid">
+        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-contact">
+          <div>${settings.address || 'صيدلية معتمدة'}</div>
+          <div>${settings.phone || ''}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('invModal').classList.add('open');
+}
+
+function closeInvModal(){
+  document.getElementById('invModal').classList.remove('open');
+}
+
+function buildReportHtml(td){
+  const esc = str => String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const compRem = compDebts.reduce((a,c) => a + Number(c.remaining||0), 0);
+  const custDebts = sales.filter(s => s.pay === 'دين');
+  const custDebtSum = custDebts.reduce((a,s) => a + Number(s.total||0), 0);
+  const bankSum = bankTx.reduce((a,b) => a + Number(b.amount||0), 0);
+  const salesSum = sales.reduce((a,s) => a + Number(s.total||0), 0);
+
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>تقرير شامل - ' + td + '</title>' +
+    '<style>body{font-family:Tahoma,Arial;padding:20px;color:#0f172a}h2{color:#0369a1;border-bottom:2px solid #7dd3fc;padding-bottom:6px}h3{color:#0284c7;margin-top:20px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border:1px solid #bae6fd;padding:6px;font-size:12px;text-align:right}th{background:#0284c7;color:#fff}.box{background:#f0f9ff;border:1px solid #7dd3fc;padding:10px;border-radius:8px;margin-bottom:14px}</style></head><body>' +
+    '<h2>التقرير الشامل والنسخة اليومية — ' + esc(settings.name||'صيدليتي') + ' (' + td + ')</h2>' +
+    '<div class="box">إجمالي قيمة المخزون: <b>' + fmt(stockTotalValue()) + '</b> | إجمالي المبيعات: <b>' + fmt(salesSum) + '</b> (' + sales.length + ' فاتورة) | ديون الزبائن: <b>' + fmt(custDebtSum) + '</b> | متبقي للشركات: <b>' + fmt(compRem) + '</b> | معاملات بنكك: <b>' + fmt(bankSum) + '</b></div>' +
+
+    '<h3>1. مديونيات الشركات والموردين (' + compDebts.length + ')</h3>' +
+    '<table><thead><tr><th>الشركة</th><th>المبلغ الكلي</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th></tr></thead><tbody>' +
+    (compDebts.length ? compDebts.map(c => {
+      const totVal = c.totalAmount !== undefined ? Number(c.totalAmount) : (Number(c.paid||0) + Number(c.remaining||0));
+      return `<tr><td>${esc(c.company)}</td><td>${fmt(totVal)}</td><td>${fmt(c.paid)}</td><td>${fmt(c.remaining)}</td><td>${esc(c.date)}</td></tr>`;
+    }).join('') : '<tr><td colspan="5">لا توجد مديونيات شركات</td></tr>') +
+    '</tbody></table>' +
+
+    '<h3>2. ديون الزبائن (' + custDebts.length + ')</h3>' +
+    '<table><thead><tr><th>رقم الفاتورة</th><th>الزبون</th><th>الهاتف</th><th>المبلغ</th><th>التاريخ</th></tr></thead><tbody>' +
+    (custDebts.length ? custDebts.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.cust)}</td><td>${esc(d.phone||'-')}</td><td>${fmt(d.total)}</td><td>${esc(d.date)}</td></tr>`).join('') : '<tr><td colspan="5">لا توجد ديون زبائن</td></tr>') +
+    '</tbody></table>' +
+
+    '<h3>3. سجل فواتير المبيعات (' + sales.length + ')</h3>' +
+    '<table><thead><tr><th>رقم الفاتورة</th><th>الزبون</th><th>الدفع</th><th>الإجمالي</th><th>التاريخ والوقت</th></tr></thead><tbody>' +
+    (sales.length ? sales.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.cust)}</td><td>${esc(s.pay)}</td><td>${fmt(s.total)}</td><td>${esc(s.date)} ${esc(s.time)}</td></tr>`).join('') : '<tr><td colspan="5">لا توجد فواتير مبيعات</td></tr>') +
+    '</tbody></table>' +
+
+    '<h3>4. معاملات بنكك المستقلة (' + bankTx.length + ')</h3>' +
+    '<table><thead><tr><th>رقم الإيصال</th><th>المرسل</th><th>الهاتف / الحساب</th><th>المبلغ</th><th>البيان</th><th>التاريخ والوقت</th></tr></thead><tbody>' +
+    (bankTx.length ? bankTx.map(b => `<tr><td>${esc(b.id)}</td><td>${esc(b.sender)}</td><td>${esc(b.phone)}</td><td>${fmt(b.amount)}</td><td>${esc(b.note)}</td><td>${esc(b.date)} ${esc(b.time)}</td></tr>`).join('') : '<tr><td colspan="6">لا توجد معاملات بنكك</td></tr>') +
+    '</tbody></table>' +
+
+    '<h3>5. المخزون الحالي (' + items.length + ' صنف)</h3>' +
+    '<table><thead><tr><th>الدواء</th><th>النوع</th><th>السعر</th><th>الكمية</th><th>الصلاحية</th></tr></thead><tbody>' +
+    items.map(i => `<tr><td>${esc(i.n)}</td><td>${esc(i.c)}</td><td>${fmt(i.s)}</td><td>${i.q}</td><td>${esc(i.exp||'-')}</td></tr>`).join('') +
+    '</tbody></table></body></html>';
+}
+
+function runDailyPdfBackup(manual){
+  const td = todayISO();
+  if(!manual && lastAutoBackupDate === td) return;
+  const pdfHtml = buildReportHtml(td);
+
+  const blob = new Blob([pdfHtml], {type:'application/pdf'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'saydaliti-report-' + td + '.pdf';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  lastAutoBackupDate = td;
+  localStorage.setItem('ph_last_pdf_date', td);
+  const lbl = document.getElementById('lastAutoBackup');
+  if(lbl) lbl.textContent = td;
+
+  triggerLocalNotification(
+    'النسخة اليومية جاهزة',
+    `تم توليد وحفظ تقرير يوم ${td} الشامل (المبيعات، الديون، الشركات، بنكك، والمخزون).`
+  );
+}
+
+async function syncReportToDrive(manual){
+  const td = todayISO();
+  const url = (settings.gasUrl || '').trim();
+  if(!url){
+    if(manual) alert('أدخل رابط Google Apps Script في صفحة الإعدادات أولاً.');
+    return;
+  }
+  if(!manual && lastDriveSyncDate === td) return;
+  if(!navigator.onLine){
+    if(manual) alert('لا يوجد اتصال بالإنترنت حالياً.');
+    return;
+  }
+  try{
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        date: td,
+        pharmacy: settings.name || 'صيدليتي',
+        htmlContent: buildReportHtml(td)
+      })
+    });
+    lastDriveSyncDate = td;
+    localStorage.setItem('ph_last_drive_date', td);
+    const lbl = document.getElementById('lastDriveSync');
+    if(lbl) lbl.textContent = td;
+    if(manual) alert('تم إرسال التقرير الشامل إلى Google Drive ✅');
+  }catch(e){
+    if(manual) alert('تعذر إرسال التقرير إلى Google Drive، تحقق من الرابط والاتصال.');
+  }
+}
+
+function saveSet(){
+  const n = document.getElementById('sName').value.trim();
+  const p = document.getElementById('sPhone').value.trim();
+  const ap = document.getElementById('sAlertPhone').value.trim();
+  const ad = document.getElementById('sAddress').value.trim();
+  const ay = document.getElementById('sAya').value.trim();
+  const gas = document.getElementById('sGasUrl').value.trim();
+  if(n) settings.name = n;
+  settings.phone = p;
+  settings.alertPhone = ap;
+  settings.address = ad;
+  if(ay) settings.aya = ay;
+  settings.gasUrl = gas;
+  save();
+  if("Notification" in window && Notification.permission === "default"){
+    Notification.requestPermission().catch(() => {});
+  }
+  renderDash();
+  alert('تم حفظ الإعدادات ✅');
+}
+
+function exportBackup(){
+  const data = {app:"saydaliti-pos",exportedAt:new Date().toISOString(),items,sales,bankTx,compDebts,settings};
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "saydaliti-backup-" + todayISO() + ".json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importBackup(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!Array.isArray(data.items) || !Array.isArray(data.sales)) return alert("ملف النسخة الاحتياطية غير صالح");
+      if(!confirm("سيتم استبدال البيانات الحالية بالنسخة الاحتياطية، هل أنت متأكد؟")) return;
+      items = data.items;
+      sales = data.sales;
+      bankTx = Array.isArray(data.bankTx) ? data.bankTx : [];
+      compDebts = Array.isArray(data.compDebts) ? data.compDebts : [];
+      settings = Object.assign({gasUrl:"",alertPhone:""}, data.settings || settings);
+      save();
+      fillCategoriesUI(); renderSale(); renderInv(''); renderDebts(); renderCompDebts(); renderRep(); populateSettingsInputs(); renderDash();
+      alert("تمت استعادة النسخة الاحتياطية بنجاح ✅");
+    }catch(e){
+      alert("تعذر قراءة الملف");
+    }
+    ev.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+function resetAll(){
+  if(confirm('هل أنت متأكد من مسح كل البيانات والعودة للمخزون الأصلي؟')){
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById("installBtn").classList.remove("hidden");
+});
+
+async function installPWA(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById("installBtn").classList.add("hidden");
+}
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+(function initApp(){
+  const tEl = document.getElementById('today');
+  if(tEl) tEl.textContent = new Date().toLocaleDateString('ar-EG');
+  const cDateEl = document.getElementById('cDate');
+  if(cDateEl && !cDateEl.value) cDateEl.value = todayISO();
+  populateSettingsInputs();
+  setInterval(() => {
+    const cEl = document.getElementById('clock');
+    if(cEl) cEl.textContent = new Date().toLocaleTimeString('ar-EG');
+  }, 1000);
+  fillCategoriesUI();
+  renderSale();
+  renderDash();
+  renderInv('');
+  renderCompDebts();
+  checkExpiryAlerts(false);
+  setInterval(() => {
+    checkExpiryAlerts(false);
+    const h = new Date().getHours();
+    if(h >= 0 && h < 2){
+      runDailyPdfBackup(false);
+      syncReportToDrive(false);
+    }
+  }, 60000);
+})();
+</script>
+</body>
+</html>
