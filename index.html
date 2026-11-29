@@ -329,6 +329,8 @@ th{background:var(--primary);color:#fff}
     <input id="sAlertPhone" placeholder="رقم الهاتف لتلقي تنبيهات النسخة التلقائية وانتهاء الأدوية">
     <input id="sAddress" placeholder="العنوان (مثال: الخرطوم)">
     <input id="sAya" placeholder="الآية تحت اسم الصيدلية">
+    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">✍️ التوقيع (يظهر أسفل الفواتير والتقارير):</label>
+    <input id="sSignature" placeholder="اسم الصيدلي المسؤول أو التوقيع المعتمد">
     <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">رابط Google Apps Script (ينتهي بـ /exec):</label>
     <input id="sGasUrl" placeholder="https://script.google.com/macros/s/.../exec">
     <button type="button" class="btn" onclick="saveSet()">حفظ الإعدادات</button>
@@ -526,6 +528,7 @@ let settings = safeLoad('ph_set', {
   alertPhone:"",
   address:"",
   aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾",
+  signature:"",
   gasUrl:""
 });
 let lastAutoBackupDate = localStorage.getItem('ph_last_pdf_date') || '';
@@ -550,6 +553,10 @@ function save(){
 
 function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
+function signatureLine(){
+  const sig = (settings.signature || '').trim();
+  return sig ? `التوقيع: ${sig}` : 'التوقيع: ______________________';
+}
 
 function daysUntilExp(expStr){
   if(!expStr) return null;
@@ -614,6 +621,7 @@ function populateSettingsInputs(){
   document.getElementById('sAlertPhone').value = settings.alertPhone || '';
   document.getElementById('sAddress').value = settings.address || '';
   document.getElementById('sAya').value = settings.aya || '';
+  document.getElementById('sSignature').value = settings.signature || '';
   document.getElementById('sGasUrl').value = settings.gasUrl || '';
 }
 
@@ -1199,7 +1207,7 @@ function openCompanyStatementPdf(companyName){
         <div class="inv-total-badge">${fmt(sumRem)}</div>
       </div>
       <div class="inv-foot-grid">
-        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-sig">${signatureLine()}</div>
         <div class="inv-contact">
           <div>${settings.address || 'صيدلية معتمدة'}</div>
           <div>${settings.phone || ''}</div>
@@ -1285,7 +1293,7 @@ function openSalesInvoice(idx){
         <div class="inv-total-badge">${fmt(inv.total)}</div>
       </div>
       <div class="inv-foot-grid">
-        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-sig">${signatureLine()}</div>
         <div class="inv-contact">
           <div>${settings.address || 'صيدلية معتمدة'}</div>
           <div>${settings.phone || ''}</div>
@@ -1335,7 +1343,7 @@ function openBankInvoice(idx){
         <div class="inv-total-badge">${fmt(b.amount)}</div>
       </div>
       <div class="inv-foot-grid">
-        <div class="inv-sig">التوقيع: ______________________</div>
+        <div class="inv-sig">${signatureLine()}</div>
         <div class="inv-contact">
           <div>${settings.address || 'صيدلية معتمدة'}</div>
           <div>${settings.phone || ''}</div>
@@ -1389,7 +1397,8 @@ function buildReportHtml(td){
     '<h3>5. المخزون الحالي (' + items.length + ' صنف)</h3>' +
     '<table><thead><tr><th>الدواء</th><th>النوع</th><th>السعر</th><th>الكمية</th><th>الصلاحية</th></tr></thead><tbody>' +
     items.map(i => `<tr><td>${esc(i.n)}</td><td>${esc(i.c)}</td><td>${fmt(i.s)}</td><td>${i.q}</td><td>${esc(i.exp||'-')}</td></tr>`).join('') +
-    '</tbody></table></body></html>';
+    '</tbody></table>' +
+    '<p style="margin-top:18px;font-weight:bold;color:#0369a1">' + esc(signatureLine()) + '</p></body></html>';
 }
 
 function runDailyPdfBackup(manual){
@@ -1457,12 +1466,14 @@ function saveSet(){
   const ap = document.getElementById('sAlertPhone').value.trim();
   const ad = document.getElementById('sAddress').value.trim();
   const ay = document.getElementById('sAya').value.trim();
+  const sig = document.getElementById('sSignature').value.trim();
   const gas = document.getElementById('sGasUrl').value.trim();
   if(n) settings.name = n;
   settings.phone = p;
   settings.alertPhone = ap;
   settings.address = ad;
   if(ay) settings.aya = ay;
+  settings.signature = sig;
   settings.gasUrl = gas;
   save();
   if("Notification" in window && Notification.permission === "default"){
@@ -1496,7 +1507,7 @@ function importBackup(ev){
       sales = data.sales;
       bankTx = Array.isArray(data.bankTx) ? data.bankTx : [];
       compDebts = Array.isArray(data.compDebts) ? data.compDebts : [];
-      settings = Object.assign({gasUrl:"",alertPhone:""}, data.settings || settings);
+      settings = Object.assign({gasUrl:"",alertPhone:"",signature:""}, data.settings || settings);
       save();
       fillCategoriesUI(); renderSale(); renderInv(''); renderDebts(); renderCompDebts(); renderRep(); populateSettingsInputs(); renderDash();
       alert("تمت استعادة النسخة الاحتياطية بنجاح ✅");
