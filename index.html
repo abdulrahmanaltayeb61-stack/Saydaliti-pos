@@ -588,7 +588,24 @@ function save(){
 }
 
 function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
-function todayISO(){ return new Date().toISOString().slice(0,10); }
+function todayISO(){
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function daysAgoISO(daysBack){
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - Number(daysBack || 0));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function signatureLine(){
   const sig = (settings.signature || '').trim();
   return sig ? `التوقيع: ${sig}` : 'التوقيع: ______________________';
@@ -703,26 +720,50 @@ function stockTotalValue(){
 }
 
 function setTopPeriod(p, btn){
-  topPeriod = p;
+  topPeriod = p || 'day';
   document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
-  if(btn) btn.classList.add('active');
+  if(btn){
+    btn.classList.add('active');
+  }else{
+    const mapIds = { day: 'tabDay', week: 'tabWeek', month: 'tabMonth' };
+    const el = document.getElementById(mapIds[topPeriod] || 'tabDay');
+    if(el) el.classList.add('active');
+  }
   renderTopSales();
 }
 
 function renderTopSales(){
-  const now = new Date();
-  const daysLimit = topPeriod === 'day' ? 1 : topPeriod === 'week' ? 7 : 30;
-  const minDate = new Date(now.getTime() - daysLimit * 24 * 60 * 60 * 1000).toISOString().slice(0,10);
-  const filtered = sales.filter(s => s.date >= minDate);
+  const topEl = document.getElementById('topList');
+  if(!topEl) return;
+
+  const td = todayISO();
+  let minDate = td;
+  if(topPeriod === 'week'){
+    minDate = daysAgoISO(6);
+  }else if(topPeriod === 'month'){
+    minDate = daysAgoISO(29);
+  }
+
+  const filtered = (Array.isArray(sales) ? sales : []).filter(s => {
+    if(!s || !s.date) return false;
+    return topPeriod === 'day' ? (s.date === td) : (s.date >= minDate && s.date <= td);
+  });
+
   const cnt = {};
-  filtered.forEach(s => (s.items||[]).forEach(it => {
-    cnt[it.n] = (cnt[it.n]||0) + Number(it.qtyBoxes || it.qty || 1);
-  }));
+  filtered.forEach(s => {
+    (s.items || []).forEach(it => {
+      const name = it.n || it.name || 'صنف';
+      const qtyVal = Number(it.qtyBoxes !== undefined ? it.qtyBoxes : (it.qty || 1));
+      cnt[name] = (cnt[name] || 0) + (isNaN(qtyVal) ? 1 : qtyVal);
+    });
+  });
+
   const rows = Object.entries(cnt).sort((a,b) => b[1] - a[1]).slice(0,5);
-  document.getElementById('topList').innerHTML = rows.length
-    ? rows.map(e => `<div style="padding:4px 0">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('')
-    : 'لا توجد مبيعات في هذه الفترة';
+  topEl.innerHTML = rows.length
+    ? rows.map(e => `<div style="padding:5px 0;border-bottom:1px dashed #e0f2fe">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('')
+    : '<div style="color:#64748b;padding:4px 0">لا توجد مبيعات في هذه الفترة</div>';
 }
+
 
 function renderDash(){
   const td = todayISO();
