@@ -88,13 +88,16 @@ th{background:var(--primary);color:#fff}
 .inv-sig{font-size:13px;color:#0369a1;font-weight:700}
 .inv-contact{font-size:12px;color:#475569;text-align:left}
 
-@media print{
-  header,nav,.noPrint,.modal-actions,.alert-banner{display:none!important}
-  body{background:#fff}
-  .wrap{padding:0}
-  .modal{position:static;background:#fff;padding:0;display:block}
-  .modal-box{box-shadow:none;max-width:100%;max-height:none;padding:0}
+
+  .@media print{
+  body *{visibility:hidden!important}
+  #invModal,#invModal .modal-box,#invPrintArea,#invPrintArea *{visibility:visible!important}
+  #invModal{position:fixed!important;inset:0!important;background:#fff!important;padding:0!important;margin:0!important;display:block!important;overflow:visible!important}
+  #invModal .modal-box{box-shadow:none!important;border:none!important;max-width:100%!important;width:100%!important;max-height:none!important;padding:0!important;margin:0!important;overflow:visible!important}
+  .modal-actions,.noPrint,.alert-banner{display:none!important}
 }
+
+
 </style>
 </head>
 <body>
