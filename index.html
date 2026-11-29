@@ -89,13 +89,46 @@ th{background:var(--primary);color:#fff}
 .inv-contact{font-size:12px;color:#475569;text-align:left}
 
 
-  .@media print{
-  body *{visibility:hidden!important}
-  #invModal,#invModal .modal-box,#invPrintArea,#invPrintArea *{visibility:visible!important}
-  #invModal{position:fixed!important;inset:0!important;background:#fff!important;padding:0!important;margin:0!important;display:block!important;overflow:visible!important}
-  #invModal .modal-box{box-shadow:none!important;border:none!important;max-width:100%!important;width:100%!important;max-height:none!important;padding:0!important;margin:0!important;overflow:visible!important}
-  .modal-actions,.noPrint,.alert-banner{display:none!important}
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body > *:not(#invModal) {
+    display: none !important;
+  }
+  html, body {
+    background: #eef6fb !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #invModal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #eef6fb !important;
+    padding: 12px !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  #invModal .modal-box {
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
+  }
+  .modal-actions,
+  .noPrint,
+  .alert-banner {
+    display: none !important;
+  }
 }
+
 
 
 </style>
