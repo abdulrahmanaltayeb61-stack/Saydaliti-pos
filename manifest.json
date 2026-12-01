@@ -1,0 +1,19 @@
+{
+  "name": "صيدليتي - نظام إدارة الصيدلية",
+  "short_name": "صيدليتي",
+  "description": "نظام إدارة الصيدلية: مبيعات، مخزون، دفعات وصلاحية، ديون، وتحليل حركة السوق",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#eef6fb",
+  "theme_color": "#0284c7",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
