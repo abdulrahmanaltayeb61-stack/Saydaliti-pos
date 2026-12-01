@@ -67,7 +67,16 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:280px;ob
 .inv-foot-grid{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #bae6fd}
 .inv-sig{font-size:13px;color:#0369a1;font-weight:700}
 .inv-contact{font-size:12px;color:#475569;text-align:left}
-@media print{header,nav,.noPrint,.modal-actions,.alert-banner{display:none!important}body{background:#fff}.wrap{padding:0}.modal{position:static;background:#fff;padding:0;display:block}.modal-box{box-shadow:none;max-width:100%;max-height:none;padding:0}}
+@media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  body{background:#eef6fb!important;margin:0!important;padding:0!important}
+  body>*:not(#invModal){display:none!important}
+  #unmetModal,#scannerModal{display:none!important}
+  #invModal{position:static!important;display:block!important;background:#eef6fb!important;padding:12px!important;inset:auto!important;overflow:visible!important}
+  .modal-box{box-shadow:none!important;max-width:100%!important;max-height:none!important;padding:0!important;background:transparent!important;overflow:visible!important}
+  .modal-actions{display:none!important}
+}
+
 </style>
 </head>
 <body>
