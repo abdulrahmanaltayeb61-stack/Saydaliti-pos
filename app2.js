@@ -161,9 +161,6 @@ function addDrug(){
   show('inv', document.querySelector('nav button[data-tab="inv"]'));
 }
 
-  normalizeBatches(it); upsertCatalog(it.n, it.serial, it.c); save(); cancelEditDrug(); renderInv(document.getElementById('invSearch')?.value || ''); renderSale(); renderDash(); alert('تم الحفظ ✅');
-}
-
 function delItem(i){ if(confirm('حذف ' + items[i].n + ' ؟')){ items.splice(i, 1); save(); renderInv(document.getElementById('invSearch')?.value || ''); renderDash(); } }
 function autofillSerialFromCatalog(){ const nameVal = document.getElementById('nName').value.trim(), serEl = document.getElementById('nSerial'); if(!nameVal || serEl.value.trim()) return; const hit = findCatalogMatch(nameVal); if(hit && hit.serial) serEl.value = hit.serial; }
 
