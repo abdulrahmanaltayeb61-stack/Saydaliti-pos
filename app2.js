@@ -167,20 +167,6 @@ function addDrug(){
 function delItem(i){ if(confirm('حذف ' + items[i].n + ' ؟')){ items.splice(i, 1); save(); renderInv(document.getElementById('invSearch')?.value || ''); renderDash(); } }
 function autofillSerialFromCatalog(){ const nameVal = document.getElementById('nName').value.trim(), serEl = document.getElementById('nSerial'); if(!nameVal || serEl.value.trim()) return; const hit = findCatalogMatch(nameVal); if(hit && hit.serial) serEl.value = hit.serial; }
 
-function addDrug(){
-  const n = document.getElementById('nName').value.trim(), serial = document.getElementById('nSerial').value.trim(), c = document.getElementById('nCat').value, s = Number(document.getElementById('nSell').value), stripsPerBox = Number(document.getElementById('nStrips').value) || 10, q = Number(document.getElementById('nQty').value) || 0, mfg = document.getElementById('nMfg').value || '', exp = document.getElementById('nExp').value || '';
-  if(!n || !(s > 0)) return alert('أدخل اسم الدواء وسعر البيع');
-  const existing = findItemMatch(serial || n);
-  if(existing){
-    if(serial) existing.serial = serial; existing.s = s;
-    if(q > 0){ if(!Array.isArray(existing.batches)) existing.batches = []; const sameB = existing.batches.find(b => (b.mfg||'') === mfg && (b.exp||'') === exp); if(sameB) sameB.qty = Number((Number(sameB.qty||0) + q).toFixed(3)); else existing.batches.push({ qty: q, mfg, exp }); }
-    normalizeBatches(existing);
-  }else items.unshift(normalizeBatches({ n, serial, c, s, stripsPerBox, q, mfg, exp, batches: q > 0 ? [{ qty: q, mfg, exp }] : [] }));
-  upsertCatalog(n, serial, c); save();
-  ['nName','nSerial','nSell','nQty','nMfg','nExp'].forEach(id => document.getElementById(id).value = '');
-  alert('تم حفظ الدواء ✅'); show('inv', document.querySelector('nav button[data-tab="inv"]'));
-}
-
 function openUnmetModal(presetName = '', presetSerial = ''){
   const name = presetName || (document.getElementById('search')?.value || '').trim();
   document.getElementById('uDrugName').value = name; document.getElementById('uSerial').value = presetSerial || ''; document.getElementById('uQty').value = 1;
