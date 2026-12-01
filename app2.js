@@ -77,19 +77,90 @@ function renderEditBatchesList(it){
 }
 
 function deleteBatchFromItem(bIdx){ if(editingIdx === null || !items[editingIdx]) return; items[editingIdx].batches.splice(bIdx, 1); normalizeBatches(items[editingIdx]); save(); renderEditBatchesList(items[editingIdx]); renderInv(document.getElementById('invSearch')?.value || ''); renderDash(); }
-function startEditDrug(idx){ editingIdx = idx; const it = normalizeBatches(items[idx]); document.getElementById('editDrugName').textContent = it.n; document.getElementById('editSerial').value = it.serial || ''; document.getElementById('editPrice').value = it.s; document.getElementById('editAddQty').value = ''; document.getElementById('editMfg').value = ''; document.getElementById('editExp').value = ''; renderEditBatchesList(it); document.getElementById('editBox').classList.remove('hidden'); document.getElementById('editBox').scrollIntoView({behavior:'smooth'}); }
-function cancelEditDrug(){ editingIdx = null; document.getElementById('editBox').classList.add('hidden'); }
+function startEditDrug(idx){
+  editingIdx = idx;
+  const it = normalizeBatches(items[idx]);
+  document.getElementById('editDrugName').textContent = it.n;
+  const eName = document.getElementById('editName'), eSer = document.getElementById('editSerial');
+  if(eName) eName.value = it.n;
+  if(eSer) eSer.value = it.serial || lookupCompanyBarcodeByName(it.n) || '';
+  document.getElementById('editPrice').value = it.s;
+  document.getElementById('editAddQty').value = '';
+  document.getElementById('editMfg').value = '';
+  document.getElementById('editExp').value = '';
+  renderEditBatchesList(it);
+  document.getElementById('editBox').classList.remove('hidden');
+  document.getElementById('editBox').scrollIntoView({behavior:'smooth'});
+}
 
 function saveEditDrug(){
   if(editingIdx === null) return;
-  const it = items[editingIdx], newSerial = document.getElementById('editSerial').value.trim(), newPrice = Number(document.getElementById('editPrice').value), addQty = Number(document.getElementById('editAddQty').value || 0), mfg = document.getElementById('editMfg').value, exp = document.getElementById('editExp').value;
+  const it = items[editingIdx];
+  const eNameEl = document.getElementById('editName'), eSerEl = document.getElementById('editSerial');
+  const newName = (eNameEl ? eNameEl.value : it.n).trim() || it.n;
+  const newSerial = eSerEl ? eSerEl.value.trim() : (it.serial || '');
+  const newPrice = Number(document.getElementById('editPrice').value);
+  const addQty = Number(document.getElementById('editAddQty').value || 0);
+  const mfg = document.getElementById('editMfg').value, exp = document.getElementById('editExp').value;
   if(!(newPrice > 0)) return alert('أدخل سعراً صحيحاً');
-  it.serial = newSerial; it.s = newPrice; if(!Array.isArray(it.batches)) it.batches = [];
+
+  const oldKey = normKey(it.n);
+  if(oldKey && catalog[oldKey] && normKey(newName) !== oldKey) delete catalog[oldKey];
+
+  it.n = newName;
+  it.serial = newSerial;
+  it.s = newPrice;
+  if(!Array.isArray(it.batches)) it.batches = [];
   if(addQty > 0){
     const matchBatch = it.batches.find(b => (b.mfg || '') === (mfg || '') && (b.exp || '') === (exp || ''));
     if(matchBatch) matchBatch.qty = Number((Number(matchBatch.qty || 0) + addQty).toFixed(3));
     else it.batches.push({ qty: addQty, mfg: mfg || '', exp: exp || '' });
   }
+  normalizeBatches(it);
+  saveCompanyBarcode(it.n, it.serial, it.c);
+  save();
+  cancelEditDrug();
+  renderInv(document.getElementById('invSearch')?.value || '');
+  renderSale();
+  renderDash();
+  alert('تم حفظ الاسم والباركود في المخزون والقاعدة ✅');
+}
+
+function addDrug(){
+  const n = document.getElementById('nName').value.trim();
+  const serEl = document.getElementById('nSerial');
+  let serial = serEl.value.trim();
+  const c = document.getElementById('nCat').value;
+  const s = Number(document.getElementById('nSell').value);
+  const stripsPerBox = Number(document.getElementById('nStrips').value) || 10;
+  const q = Number(document.getElementById('nQty').value) || 0;
+  const mfg = document.getElementById('nMfg').value || '', exp = document.getElementById('nExp').value || '';
+  if(!n || !(s > 0)) return alert('أدخل اسم الدواء وسعر البيع');
+  if(!serial) serial = lookupCompanyBarcodeByName(n);
+
+  const existing = findItemMatch(serial || n);
+  if(existing){
+    existing.n = n;
+    if(serial) existing.serial = serial;
+    existing.s = s;
+    if(q > 0){
+      if(!Array.isArray(existing.batches)) existing.batches = [];
+      const sameB = existing.batches.find(b => (b.mfg||'') === mfg && (b.exp||'') === exp);
+      if(sameB) sameB.qty = Number((Number(sameB.qty||0) + q).toFixed(3));
+      else existing.batches.push({ qty: q, mfg, exp });
+    }
+    normalizeBatches(existing);
+  }else{
+    items.unshift(normalizeBatches({ n, serial, c, s, stripsPerBox, q, mfg, exp, batches: q > 0 ? [{ qty: q, mfg, exp }] : [] }));
+  }
+
+  saveCompanyBarcode(n, serial, c);
+  save();
+  ['nName','nSerial','nSell','nQty','nMfg','nExp'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  alert('تم حفظ الدواء وباركود الشركة في المخزون والقاعدة ✅');
+  show('inv', document.querySelector('nav button[data-tab="inv"]'));
+}
+
   normalizeBatches(it); upsertCatalog(it.n, it.serial, it.c); save(); cancelEditDrug(); renderInv(document.getElementById('invSearch')?.value || ''); renderSale(); renderDash(); alert('تم الحفظ ✅');
 }
 
