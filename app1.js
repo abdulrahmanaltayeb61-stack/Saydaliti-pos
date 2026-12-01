@@ -85,13 +85,34 @@ window.findCatalogMatch = findCatalogMatch;
 window.findItemMatch = findItemMatch;
 
 function triggerScanner(target){
-  if(scannerLoaded && typeof window.openScanner === 'function'){ window.openScanner(target); return; }
+  const modal = document.getElementById('scannerModal');
+  const badge = document.getElementById('scannerEngineBadge');
+  const hint = document.getElementById('scanHint');
+  if(modal) modal.classList.add('open');
+  if(badge) badge.textContent = 'جاري تشغيل الاسكنر...';
+
+  if(scannerLoaded && typeof window.openScanner === 'function'){
+    window.openScanner(target);
+    return;
+  }
+
   const s = document.createElement('script');
-  s.src = './scanner.js';
-  s.onload = () => { scannerLoaded = true; if(typeof window.openScanner === 'function') window.openScanner(target); };
-  s.onerror = () => alert('تأكد من وجود ملف scanner.js بجانب index.html');
+  s.src = './scanner.js?v=' + Date.now();
+  s.onload = () => {
+    scannerLoaded = true;
+    if(typeof window.openScanner === 'function'){
+      window.openScanner(target);
+    }else if(hint){
+      hint.textContent = 'تم تحميل scanner.js ولكن الدالة غير متاحة، ويمكنك إدخال الرقم يدوياً.';
+    }
+  };
+  s.onerror = () => {
+    if(badge) badge.textContent = 'لم يتم العثور على scanner.js';
+    if(hint) hint.textContent = 'تأكد من رفع ملف scanner.js بجانب index.html ثم أعد تحميل الصفحة. يمكنك كتابة الرقم يدوياً بالأسفل.';
+  };
   document.head.appendChild(s);
 }
+
 
 function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
