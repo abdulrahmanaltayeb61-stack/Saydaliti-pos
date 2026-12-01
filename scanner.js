@@ -160,4 +160,14 @@
     } else if (scanTarget === 'unmet') {
       const uSerEl = document.getElementById('uSerial');
       const uNameEl = document.getElementById('uDrugName');
-      if
+      if (uSerEl) uSerEl.value = code;
+      if (hitItem && uNameEl && !uNameEl.value) {
+        uNameEl.value = hitItem.n;
+      } else if (hitCat && uNameEl && !uNameEl.value) {
+        uNameEl.value = hitCat.name;
+      }
+    }
+  };
+})();
+  };
+})();me')
