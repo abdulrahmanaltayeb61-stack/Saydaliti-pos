@@ -7,15 +7,7 @@
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0284c7">
 <style>
-:root{
-  --bg:#eef6fb;
-  --card:#ffffff;
-  --primary:#0284c7;
-  --primary-dark:#0369a1;
-  --text:#0f172a;
-  --muted:#64748b;
-  --border:#bae6fd;
-}
+:root{--bg:#eef6fb;--card:#ffffff;--primary:#0284c7;--primary-dark:#0369a1;--text:#0f172a;--muted:#64748b;--border:#bae6fd}
 *{box-sizing:border-box;font-family:system-ui,Tahoma,sans-serif}
 body{margin:0;background:var(--bg);color:var(--text)}
 header{background:linear-gradient(135deg,#0369a1,#0284c7);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:20}
@@ -33,7 +25,6 @@ nav button.on{background:var(--primary);color:#fff}
 input,select{width:100%;padding:10px 12px;border:1px solid #bae6fd;border-radius:10px;margin:5px 0;font-size:14px;background:#fff;color:var(--text)}
 button{cursor:pointer}
 .btn{background:var(--primary);color:#fff;border:0;padding:11px;border-radius:10px;font-weight:700;width:100%}
-.btn:hover{background:var(--primary-dark)}
 .btn2{background:#0ea5e9;color:#fff;border:0;padding:8px 11px;border-radius:8px;font-weight:700}
 .btnW{background:#f59e0b;color:#fff;border:0;padding:8px 11px;border-radius:8px;font-weight:700}
 .btnD{background:#fee2e2;color:#dc2626;border:0;padding:8px 10px;border-radius:8px;font-weight:700}
@@ -42,10 +33,9 @@ th,td{padding:9px 7px;border-bottom:1px solid #e0f2fe;text-align:right;font-size
 th{background:var(--primary);color:#fff}
 .low{color:#dc2626;font-weight:800}
 .flex{display:flex;gap:8px;flex-wrap:wrap}.flex>*{flex:1;min-width:140px}
-.row-inline{display:flex;gap:6px;align-items:center}
-.row-inline>*:first-child{flex:1}
+.row-inline{display:flex;gap:6px;align-items:center}.row-inline>*:first-child{flex:1}
 .item{background:#f8fcff;border:1px solid #e0f2fe;padding:10px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
-.hidden{display:none}
+.hidden{display:none!important}
 .cat{font-size:11px;color:#0284c7;font-weight:700}
 .batch-chip{display:block;font-size:11px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:2px 6px;margin-bottom:3px;color:#0f172a}
 .tabs{display:flex;gap:6px;margin-top:8px}
@@ -59,27 +49,12 @@ th{background:var(--primary);color:#fff}
 .link-btn{background:none;border:0;color:#0369a1;font-weight:800;font-size:14px;padding:0;text-decoration:underline;text-align:right}
 .auto-rem-box{background:#f0f9ff;border:1px dashed #7dd3fc;border-radius:10px;padding:10px 12px;margin:5px 0 10px;font-size:14px;color:#0369a1;display:flex;justify-content:space-between;align-items:center}
 .alert-banner{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:13px}
-
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:50;overflow:auto}
 .modal.open{display:flex}
 .modal-box{background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:92vh;overflow:auto;padding:14px}
-video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:cover}
-
-.inv-sheet{
-  background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 45%,#f0f9ff 100%);
-  border:2px solid #7dd3fc;
-  border-radius:18px;
-  padding:20px;
-  color:#0f172a;
-}
-.inv-top{
-  background:linear-gradient(135deg,#bae6fd,#e0f2fe);
-  border:1px solid #7dd3fc;
-  border-radius:14px;
-  padding:14px 16px;
-  text-align:center;
-  margin-bottom:14px;
-}
+video#camVideo{width:100%;border-radius:12px;background:#000;max-height:280px;object-fit:cover}
+.inv-sheet{background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 45%,#f0f9ff 100%);border:2px solid #7dd3fc;border-radius:18px;padding:20px;color:#0f172a}
+.inv-top{background:linear-gradient(135deg,#bae6fd,#e0f2fe);border:1px solid #7dd3fc;border-radius:14px;padding:14px 16px;text-align:center;margin-bottom:14px}
 .inv-top h2{margin:0;color:#0369a1;font-size:21px}
 .inv-top .inv-aya{color:#0284c7;font-size:13px;font-weight:700;margin-top:4px}
 .inv-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #7dd3fc}
@@ -92,45 +67,33 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
 .inv-foot-grid{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #bae6fd}
 .inv-sig{font-size:13px;color:#0369a1;font-weight:700}
 .inv-contact{font-size:12px;color:#475569;text-align:left}
-
-@media print{
-  header,nav,.noPrint,.modal-actions,.alert-banner{display:none!important}
-  body{background:#fff}
-  .wrap{padding:0}
-  .modal{position:static;background:#fff;padding:0;display:block}
-  .modal-box{box-shadow:none;max-width:100%;max-height:none;padding:0}
-}
+@media print{header,nav,.noPrint,.modal-actions,.alert-banner{display:none!important}body{background:#fff}.wrap{padding:0}.modal{position:static;background:#fff;padding:0;display:block}.modal-box{box-shadow:none;max-width:100%;max-height:none;padding:0}}
 </style>
 </head>
 <body>
-
 <header>
   <div>
     <b id="phName">💊 صيدليتي</b>
     <span class="aya" id="phAya">﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾</span>
     <span class="sub">نظام إدارة الصيدلية - مبيعات | مخزون | دفعات | تحليل السوق | بنكك</span>
   </div>
-  <div style="text-align:left">
-    <b id="today"></b><br>
-    <span id="clock"></span>
-  </div>
+  <div style="text-align:left"><b id="today"></b><br><span id="clock"></span></div>
 </header>
 
 <nav>
-  <button type="button" class="on" onclick="show('dash',this)">🏠 لوحة</button>
-  <button type="button" onclick="show('sale',this)">🛒 بيع</button>
-  <button type="button" onclick="show('inv',this)">📦 المخزون</button>
-  <button type="button" onclick="show('add',this)">➕ إضافة دواء</button>
-  <button type="button" onclick="show('bank',this)">💳 معاملات بنكك</button>
-  <button type="button" onclick="show('debts',this)">👥 ديون الزبائن</button>
-  <button type="button" onclick="show('compDebts',this)">🏢 مديونيات الشركات</button>
-  <button type="button" onclick="show('rep',this)">📊 الفواتير والتقارير</button>
-  <button type="button" onclick="show('set',this)">⚙️ إعدادات</button>
+  <button type="button" class="on" data-tab="dash" onclick="show('dash',this)">🏠 لوحة</button>
+  <button type="button" data-tab="sale" onclick="show('sale',this)">🛒 بيع</button>
+  <button type="button" data-tab="inv" onclick="show('inv',this)">📦 المخزون</button>
+  <button type="button" data-tab="add" onclick="show('add',this)">➕ إضافة دواء</button>
+  <button type="button" data-tab="bank" onclick="show('bank',this)">💳 معاملات بنكك</button>
+  <button type="button" data-tab="debts" onclick="show('debts',this)">👥 ديون الزبائن</button>
+  <button type="button" data-tab="compDebts" onclick="show('compDebts',this)">🏢 مديونيات الشركات</button>
+  <button type="button" data-tab="rep" onclick="show('rep',this)">📊 الفواتير والتقارير</button>
+  <button type="button" data-tab="set" onclick="show('set',this)">⚙️ إعدادات</button>
   <button type="button" id="installBtn" class="hidden" style="background:#0369a1;color:#fff" onclick="installPWA()">📲 تثبيت التطبيق</button>
 </nav>
 
 <div class="wrap">
-
 <div id="alertBox" class="alert-banner hidden">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
     <div id="alertText"></div>
@@ -138,14 +101,13 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
   </div>
 </div>
 
-<div id="dash">
+<div id="dash" class="page-section">
   <div class="cards">
     <div class="card green"><small>مبيعات اليوم</small><h2 id="dToday">0 ج</h2><span id="dTodayN">0 فاتورة</span></div>
     <div class="card blue"><small>إجمالي قيمة المخزون</small><h2 id="dStockVal">0 ج</h2><span id="dItems">0 صنف</span></div>
     <div class="card orange"><small>متبقي للشركات</small><h2 id="dCompRem">0 ج</h2><span id="dCompCnt">0 شركة</span></div>
     <div class="card red"><small>تنبيهات المخزون</small><h2 id="dLow">0</h2><span>ناقص / صلاحية دفعات</span></div>
   </div>
-
   <div class="card" style="margin-top:10px">
     <b>🔥 الأكثر مبيعاً</b>
     <div class="tabs">
@@ -155,7 +117,6 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
     </div>
     <div id="topList" style="margin-top:10px;color:#334155">لا توجد مبيعات بعد</div>
   </div>
-
   <div class="card" style="margin-top:10px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <b>📈 الأكثر طلباً في السوق (تحليل إحصائي)</b>
@@ -163,51 +124,44 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
     </div>
     <div id="marketDemandList" style="margin-top:8px"></div>
   </div>
-
   <div class="card" style="margin-top:10px">
     <b>⚠️ أدوية ناقصة أو دفعات قاربت على الانتهاء / منتهية</b>
     <div id="lowList" style="margin-top:8px"></div>
   </div>
 </div>
 
-<div id="sale" class="hidden">
+<div id="sale" class="page-section hidden">
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <b>🛒 نقطة بيع - اختر النوع أولاً أو ابحث / صوّر</b>
       <button type="button" class="btnW" onclick="openUnmetModal()">+ طلب غير متوفر</button>
     </div>
     <div class="row-inline" style="margin-top:6px">
-      <input id="search" placeholder="🔍 ابحث باسم الدواء أو رقم الشركة... مثال: Amiclav" oninput="renderSale()">
-      <button type="button" class="btn2" style="width:auto" onclick="openScanner('sale')">📷 كاميرا</button>
+      <input id="search" placeholder="🔍 ابحث باسم الدواء أو رقم الشركة..." oninput="renderSale()">
+      <button type="button" class="btn2" style="width:auto" onclick="triggerScanner('sale')">📷 كاميرا</button>
     </div>
     <div class="cat-grid" id="catButtons"></div>
     <div id="saleList" style="margin-top:10px"></div>
   </div>
-
   <div class="card" style="margin-top:10px">
     <b>🧾 سلة البيع</b>
     <div id="cart" style="margin-top:6px"></div>
     <div class="flex">
       <input id="custName" placeholder="اسم الزبون (اختياري)">
       <input id="custPhone" placeholder="رقم الهاتف (مطلوب غالباً للدين)">
-      <select id="payType">
-        <option value="كاش">💵 كاش</option>
-        <option value="دين">📝 دين</option>
-        <option value="بنكك">📱 بنكك</option>
-      </select>
+      <select id="payType"><option value="كاش">💵 كاش</option><option value="دين">📝 دين</option><option value="بنكك">📱 بنكك</option></select>
     </div>
     <h2 id="total" style="text-align:center">الإجمالي: 0 ج</h2>
     <button type="button" class="btn" onclick="checkout()">✅ إتمام البيع وعرض الفاتورة</button>
     <button type="button" class="btn noPrint" style="background:#64748b;margin-top:6px" onclick="clearCart()">🗑️ مسح السلة</button>
   </div>
-
   <div class="card" style="margin-top:10px">
     <b>📋 سجل الطلبات غير المتوفرة (لتغذية تحليل السوق)</b>
     <div id="unmetList" style="margin-top:8px"></div>
   </div>
 </div>
 
-<div id="inv" class="hidden">
+<div id="inv" class="page-section hidden">
   <div class="card">
     <div class="flex" style="align-items:center;margin-bottom:8px">
       <div><b>📦 المخزون والدفعات</b></div>
@@ -215,25 +169,19 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
     </div>
     <input id="invSearch" placeholder="ابحث في المخزون بالاسم أو النوع أو رقم الشركة..." oninput="renderInv(this.value)">
     <div style="overflow:auto">
-      <table>
-        <thead>
-          <tr><th>الدواء</th><th>رقم الشركة</th><th>سعر البيع</th><th>الكمية</th><th>الدفعات (إنتاج / انتهاء)</th><th>إجراء</th></tr>
-        </thead>
-        <tbody id="invBody"></tbody>
-      </table>
+      <table><thead><tr><th>الدواء</th><th>رقم الشركة</th><th>سعر البيع</th><th>الكمية</th><th>الدفعات</th><th>إجراء</th></tr></thead><tbody id="invBody"></tbody></table>
     </div>
   </div>
-
   <div id="editBox" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
     <b>✏️ تعديل / إضافة دفعة جديدة: <span id="editDrugName"></span></b>
     <div class="flex">
-      <div><label>رقم الشركة الأصلي</label><input id="editSerial" placeholder="رقم الشركة (اختياري)"></div>
+      <div><label>رقم الشركة الأصلي</label><input id="editSerial"></div>
       <div><label>سعر البيع (بالعلبة)</label><input id="editPrice" type="number"></div>
     </div>
     <div class="flex">
       <div><label>إضافة كمية دفعة جديدة (علبة)</label><input id="editAddQty" type="number" step="0.1" placeholder="0"></div>
-      <div><label>تاريخ إنتاج الدفعة (MFG)</label><input id="editMfg" type="date"></div>
-      <div><label>تاريخ انتهاء الدفعة (EXP)</label><input id="editExp" type="date"></div>
+      <div><label>تاريخ الإنتاج (MFG)</label><input id="editMfg" type="date"></div>
+      <div><label>تاريخ الانتهاء (EXP)</label><input id="editExp" type="date"></div>
     </div>
     <div id="editBatchesBox" style="margin:8px 0;padding:8px;background:#f8fafc;border:1px solid #bae6fd;border-radius:10px"></div>
     <div class="flex">
@@ -243,23 +191,21 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
   </div>
 </div>
 
-<div id="add" class="hidden">
+<div id="add" class="page-section hidden">
   <div class="card">
     <b>➕ إضافة دواء جديد / دفعة</b>
     <input id="nName" placeholder="اسم الدواء" onblur="autofillSerialFromCatalog()">
-    <label style="font-size:13px;color:#0369a1;font-weight:700">رقم الشركة الأصلي (يُترك فارغاً إذا كان غير معروف أو يُمسح بالكاميرا):</label>
     <div class="row-inline">
       <input id="nSerial" placeholder="رقم الشركة الأصلي (اختياري)">
-      <button type="button" class="btn2" style="width:auto" onclick="openScanner('add')">📷 مسح</button>
+      <button type="button" class="btn2" style="width:auto" onclick="triggerScanner('add')">📷 مسح</button>
     </div>
-    <label style="font-size:13px;color:#0369a1;font-weight:700">اختر النوع من القائمة:</label>
     <select id="nCat"></select>
     <div class="flex">
       <input id="nSell" type="number" placeholder="سعر البيع (بالعلبة)">
       <input id="nStrips" type="number" placeholder="عدد الأشرطة في العلبة (افتراضي 10)">
     </div>
     <div class="flex">
-      <div><label>الكمية (بالعلبة)</label><input id="nQty" type="number" step="0.1" placeholder="الكمية (بالعلبة)"></div>
+      <div><label>الكمية (بالعلبة)</label><input id="nQty" type="number" step="0.1"></div>
       <div><label>تاريخ الإنتاج (MFG)</label><input id="nMfg" type="date"></div>
       <div><label>تاريخ الانتهاء (EXP)</label><input id="nExp" type="date"></div>
     </div>
@@ -267,25 +213,18 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
   </div>
 </div>
 
-<div id="bank" class="hidden">
+<div id="bank" class="page-section hidden">
   <div class="card">
     <b>💳 معاملات بنكك المالية (مستقلة عن المخزون)</b>
-    <p style="font-size:12px;color:#64748b;margin:4px 0 10px">تُصدر إيصالاً مستقلاً في قسم الفواتير ولا تخصم أي كمية من المخزون.</p>
     <input id="bSender" placeholder="اسم المرسل / العميل">
-    <div class="flex">
-      <input id="bPhone" placeholder="رقم الهاتف / الحساب">
-      <input id="bAmount" type="number" placeholder="المبلغ (ج)">
-    </div>
-    <input id="bNote" placeholder="بيان / ملاحظة المعاملة (مثال: تحويل بنكك أو سداد سابق)">
+    <div class="flex"><input id="bPhone" placeholder="رقم الهاتف / الحساب"><input id="bAmount" type="number" placeholder="المبلغ (ج)"></div>
+    <input id="bNote" placeholder="بيان / ملاحظة المعاملة">
     <button type="button" class="btn" onclick="addBankTx()">🧾 إصدار فاتورة معاملة بنكك</button>
   </div>
 </div>
 
-<div id="debts" class="hidden">
-  <div class="card">
-    <b>👥 ديون الزبائن (اضغط على الاسم لعرض التفاصيل)</b>
-    <div id="debtList" style="margin-top:8px"></div>
-  </div>
+<div id="debts" class="page-section hidden">
+  <div class="card"><b>👥 ديون الزبائن</b><div id="debtList" style="margin-top:8px"></div></div>
   <div id="debtDetailsCard" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <b>📋 تفاصيل ديون: <span id="debtPersonTitle"></span></b>
@@ -296,7 +235,7 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
   </div>
 </div>
 
-<div id="compDebts" class="hidden">
+<div id="compDebts" class="page-section hidden">
   <div class="card">
     <div class="flex" style="align-items:center;margin-bottom:6px">
       <div><b>🏢 إضافة مديونية شركة / مورد</b></div>
@@ -308,50 +247,31 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
       <input id="cPaid" type="number" placeholder="المبلغ المدفوع (ج)" oninput="calcCompanyRemaining()">
       <input id="cDate" type="date">
     </div>
-    <div class="auto-rem-box">
-      <span>المبلغ المتبقي (يُحسب تلقائياً):</span>
-      <b id="cAutoRemDisplay" style="font-size:16px">0 ج</b>
-    </div>
+    <div class="auto-rem-box"><span>المبلغ المتبقي:</span><b id="cAutoRemDisplay">0 ج</b></div>
     <button type="button" class="btn" onclick="addCompanyDebt()">💾 حفظ مديونية الشركة</button>
   </div>
-
   <div class="card" style="margin-top:10px">
-    <b>📋 سجل مديونيات الشركات (اضغط على اسم الشركة لعرض السجل وتوليد PDF)</b>
+    <b>📋 سجل مديونيات الشركات</b>
     <div style="overflow:auto;margin-top:8px">
-      <table>
-        <thead>
-          <tr><th>الشركة</th><th>الكلي</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th><th>إجراء</th></tr>
-        </thead>
-        <tbody id="compDebtBody"></tbody>
-      </table>
+      <table><thead><tr><th>الشركة</th><th>الكلي</th><th>المدفوع</th><th>المتبقي</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody id="compDebtBody"></tbody></table>
     </div>
   </div>
-
   <div id="compDetailsCard" class="card hidden" style="margin-top:10px;border-top:4px solid #0284c7">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <b>🏢 سجل مديونيات شركة: <span id="compDetailTitle"></span></b>
-      <div class="flex" style="flex:0 0 auto;min-width:auto">
-        <button type="button" class="btn2" id="compPdfBtn">📄 عرض / توليد PDF</button>
-        <button type="button" class="btn2" style="background:#64748b" onclick="document.getElementById('compDetailsCard').classList.add('hidden')">إغلاق</button>
-      </div>
+      <div><button type="button" class="btn2" id="compPdfBtn">📄 عرض / توليد PDF</button> <button type="button" class="btn2" style="background:#64748b" onclick="document.getElementById('compDetailsCard').classList.add('hidden')">إغلاق</button></div>
     </div>
     <div id="compDetailSummary" style="font-size:13px;color:#0369a1;margin:8px 0"></div>
     <div id="compDetailBody"></div>
   </div>
 </div>
 
-<div id="rep" class="hidden">
-  <div class="card">
-    <b>🧾 فواتير المبيعات</b>
-    <div id="salesInvList" style="margin-top:8px"></div>
-  </div>
-  <div class="card" style="margin-top:10px">
-    <b>💳 فواتير معاملات بنكك المستقلة</b>
-    <div id="bankInvList" style="margin-top:8px"></div>
-  </div>
+<div id="rep" class="page-section hidden">
+  <div class="card"><b>🧾 فواتير المبيعات</b><div id="salesInvList" style="margin-top:8px"></div></div>
+  <div class="card" style="margin-top:10px"><b>💳 فواتير معاملات بنكك المستقلة</b><div id="bankInvList" style="margin-top:8px"></div></div>
   <div class="card" style="margin-top:10px">
     <b>💾 النسخة اليومية الشاملة (بعد 12:00 منتصف الليل)</b>
-    <p style="font-size:13px;color:#475569">آخر حفظ تلقائي يومي: <b id="lastAutoBackup">لم يتم بعد</b> • آخر رفع لـ Drive: <b id="lastDriveSync">لم يتم بعد</b></p>
+    <p style="font-size:13px;color:#475569">آخر حفظ: <b id="lastAutoBackup">لم يتم بعد</b> • آخر رفع Drive: <b id="lastDriveSync">لم يتم بعد</b></p>
     <div class="flex">
       <button type="button" class="btn2" onclick="runDailyPdfBackup(true)">📄 حفظ وتوليد نسخة اليوم الآن</button>
       <button type="button" class="btn" style="background:#0369a1" onclick="syncReportToDrive(true)">☁️ إرسال التقرير إلى Drive</button>
@@ -360,17 +280,34 @@ video#camVideo{width:100%;border-radius:12px;background:#000;max-height:260px;ob
   </div>
 </div>
 
-<div id="set" class="hidden">
+<div id="set" class="page-section hidden">
   <div class="card">
     <b>⚙️ إعدادات الصيدلية وربط Google Drive</b>
     <input id="sName" placeholder="اسم الصيدلية">
     <input id="sPhone" placeholder="رقم هاتف الصيدلية (للفواتير)">
-    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">رقم الهاتف لتلقي التنبيهات (مثال: 2499xxxxxxxx):</label>
-    <input id="sAlertPhone" placeholder="رقم الهاتف لتلقي تنبيهات النسخة التلقائية وانتهاء الأدوية">
+    <input id="sAlertPhone" placeholder="رقم الهاتف لتلقي التنبيهات (2499xxxxxxxx)">
     <input id="sAddress" placeholder="العنوان (مثال: الخرطوم)">
     <input id="sAya" placeholder="الآية تحت اسم الصيدلية">
-    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">✍️ التوقيع (يظهر أسفل الفواتير والتقارير):</label>
-    <input id="sSignature" placeholder="اسم الصيدلي المسؤول أو التوقيع المعتمد">
-    <label style="font-size:13px;color:#0369a1;font-weight:700;display:block;margin-top:6px">رابط Google Apps Script (ينتهي بـ /exec):</label>
-    <input id="sGasUrl" placeholder="https://script.google.com/macros/s/.../exec">
-    <button type="button" class="btn" onclick="saveSet(
+    <input id="sSignature" placeholder="التوقيع (يظهر أسفل الفواتير والتقارير)">
+    <input id="sGasUrl" placeholder="رابط Google Apps Script (/exec)">
+    <button type="button" class="btn" onclick="saveSet()">حفظ الإعدادات</button>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <b>💾 نسخ احتياطي واستعادة (JSON)</b>
+    <div class="flex">
+      <button type="button" class="btn2" onclick="exportBackup()">⬇️ تحميل نسخة JSON</button>
+      <button type="button" class="btn" style="background:#334155" onclick="document.getElementById('backupFile').click()">⬆️ استعادة JSON</button>
+    </div>
+    <input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)">
+  </div>
+</div>
+</div>
+
+<div id="unmetModal" class="modal" onclick="if(event.target===this)closeUnmetModal()">
+  <div class="modal-box">
+    <b>📝 تسجيل طلب زبون غير متوفر</b>
+    <input id="uDrugName" placeholder="اسم الدواء المطلوب" onblur="autofillUnmetSerial()">
+    <div class="row-inline"><input id="uSerial" placeholder="رقم الشركة الأصلي (اختياري)"><button type="button" class="btn2" style="width:auto" onclick="triggerScanner('unmet')">📷</button></div>
+    <div class="flex">
+      <input id="uQty" type="number" min="1" value="1">
+      <select id="uReason"><option value="غير موجود بالمخزون">غير موجود بالمخزون</option><option value="نفد الرصيد">نفد الرصيد</option><option value="الكمية غير كافية">الكمية غير كا
