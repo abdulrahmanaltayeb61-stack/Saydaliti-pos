@@ -140,3 +140,15 @@ const DEFAULT_ITEMS = [
   {n:"Myfix Baby Diaper 2",serial:"",c:"مستلزمات",s:55600,stripsPerBox:1,q:4,mfg:"",exp:"2028-01-01"},
   {n:"Infusion Set",serial:"",c:"مستلزمات",s:1500,stripsPerBox:1,q:20,mfg:"",exp:"2028-01-01"}
 ];
+const DEFAULT_COMPANY_BARCODES = [
+  { name: "Amiclav 625 MG TABS", barcode: "" },
+  { name: "Amiclav 1000 MG TABS", barcode: "" },
+  { name: "Azimax 500 mg Cap", barcode: "" },
+  { name: "Amiformin 500 mg", barcode: "" },
+  { name: "Amiformin 850 mg", barcode: "" },
+  { name: "Pantam 40 mg Tabs", barcode: "" },
+  { name: "Amither LDS 80/480", barcode: "" },
+  { name: "Cetal Extra 500 mg", barcode: "" },
+  { name: "Fusiderm Cream", barcode: "" }
+];
+   
