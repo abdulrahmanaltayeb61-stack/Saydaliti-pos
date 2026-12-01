@@ -268,3 +268,101 @@ function renderDash(){
   document.getElementById('lowList').innerHTML = lines.length ? lines.join('') : '✅ المخزون والصلاحية بحالة جيدة';
   renderTopSales(); renderMarketDemand();
 }
+let _camStream = null;
+let _camScanTimer = null;
+let _camTarget = 'sale';
+
+window.closeScanner = function(){
+  if(_camScanTimer){ clearInterval(_camScanTimer); _camScanTimer = null; }
+  if(_camStream){
+    try{ _camStream.getTracks().forEach(t => t.stop()); }catch(_){}
+    _camStream = null;
+  }
+  const vid = document.getElementById('camVideo');
+  if(vid){
+    try{ vid.pause(); vid.srcObject = null; }catch(_){}
+  }
+  const modal = document.getElementById('scannerModal');
+  if(modal) modal.classList.remove('open');
+};
+
+window.applyScannedCode = function(rawCode){
+  const code = String(rawCode || '').trim();
+  if(!code) return;
+  window.closeScanner();
+  const hitItem = typeof findItemMatch === 'function' ? findItemMatch(code) : null;
+  const hitCat = typeof findCatalogMatch === 'function' ? findCatalogMatch(code) : null;
+
+  if(_camTarget === 'sale'){
+    const sEl = document.getElementById('search');
+    if(sEl) sEl.value = code;
+    if(typeof renderSale === 'function') renderSale();
+    const idx = hitItem ? items.indexOf(hitItem) : -1;
+    if(idx >= 0 && Number(items[idx].q) > 0 && typeof addSaleItem === 'function'){
+      addSaleItem(idx, 'box', 1);
+    }else if(!hitItem && hitCat && typeof openUnmetModal === 'function'){
+      openUnmetModal(hitCat.name, hitCat.serial);
+    }
+  }else if(_camTarget === 'add'){
+    const serEl = document.getElementById('nSerial');
+    const nameEl = document.getElementById('nName');
+    const sellEl = document.getElementById('nSell');
+    if(serEl) serEl.value = code;
+    if(hitItem && nameEl && !nameEl.value){ nameEl.value = hitItem.n; if(sellEl && !sellEl.value) sellEl.value = hitItem.s; }
+    else if(hitCat && nameEl && !nameEl.value){ nameEl.value = hitCat.name; }
+  }else if(_camTarget === 'unmet'){
+    const uSerEl = document.getElementById('uSerial');
+    const uNameEl = document.getElementById('uDrugName');
+    if(uSerEl) uSerEl.value = code;
+    if(hitItem && uNameEl && !uNameEl.value){ uNameEl.value = hitItem.n; }
+    else if(hitCat && uNameEl && !uNameEl.value){ uNameEl.value = hitCat.name; }
+  }
+};
+
+async function triggerScanner(target){
+  _camTarget = target || 'sale';
+  const modal = document.getElementById('scannerModal');
+  const badge = document.getElementById('scannerEngineBadge');
+  const hint = document.getElementById('scanHint');
+  const manual = document.getElementById('manualScanInput');
+  const vid = document.getElementById('camVideo');
+
+  if(manual) manual.value = '';
+  if(modal) modal.classList.add('open');
+  if(badge) badge.textContent = 'جاري تشغيل الكاميرا...';
+  if(hint) hint.textContent = 'وجّه الكاميرا نحو الباركود أو اكتب الرقم يدوياً.';
+
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      if(badge) badge.textContent = 'الكاميرا غير مدعومة في هذا السياق';
+      if(hint) hint.textContent = 'تأكد من فتح الرابط عبر HTTPS أو أدخل الرقم يدوياً.';
+      return;
+    }
+    _camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    if(vid){
+      vid.srcObject = _camStream;
+      await vid.play().catch(() => {});
+    }
+    if('BarcodeDetector' in window && vid){
+      if(badge) badge.textContent = 'المحرك النشط: BarcodeDetector';
+      const det = new BarcodeDetector();
+      _camScanTimer = setInterval(async () => {
+        if(vid.readyState === vid.HAVE_ENOUGH_DATA){
+          try{
+            const codes = await det.detect(vid);
+            if(codes && codes.length && codes[0].rawValue) window.applyScannedCode(codes[0].rawValue);
+          }catch(_){}
+        }
+      }, 300);
+    }else{
+      if(badge) badge.textContent = 'الكاميرا تعمل - أدخل الرقم يدوياً';
+    }
+  }catch(_){
+    if(badge) badge.textContent = 'تعذر الوصول للكاميرا';
+    if(hint) hint.textContent = 'تحقق من إذن الكاميرا في المتصفح أو اكتب الرقم يدوياً.';
+  }
+    }
+  
