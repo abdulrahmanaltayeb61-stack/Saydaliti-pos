@@ -1,0 +1,249 @@
+function safeLoad(key, fallback){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed !== null && parsed !== undefined ? parsed : fallback;
+  }catch(e){ return fallback; }
+}
+
+function normKey(s){ return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+function normalizeBatches(it){
+  if(!Array.isArray(it.batches)) it.batches = [];
+  if(it.batches.length === 0 && Number(it.q || 0) > 0){
+    it.batches.push({ qty: Number(it.q || 0), mfg: it.mfg || '', exp: it.exp || '' });
+  }
+  it.batches.sort((a, b) => (!a.exp && !b.exp) ? 0 : !a.exp ? 1 : !b.exp ? -1 : String(a.exp).localeCompare(String(b.exp)));
+  it.q = Number(it.batches.reduce((sum, b) => sum + Number(b.qty || 0), 0).toFixed(3));
+  const first = it.batches.find(b => Number(b.qty || 0) > 0) || it.batches[0];
+  if(first){ it.mfg = first.mfg || it.mfg || ''; it.exp = first.exp || it.exp || ''; }
+  return it;
+}
+
+window.items = safeLoad('ph_items', null);
+if(!Array.isArray(window.items) || window.items.length === 0){
+  window.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+}
+window.items = window.items.map(normalizeBatches);
+let items = window.items;
+
+let catalog = safeLoad('ph_catalog', {});
+if(!catalog || typeof catalog !== 'object') catalog = {};
+items.forEach(it => {
+  const k = normKey(it.n);
+  if(k && !catalog[k]) catalog[k] = { name: it.n, serial: it.serial || '', cat: it.c || '' };
+});
+
+let sales = safeLoad('ph_sales', []); if(!Array.isArray(sales)) sales = [];
+let bankTx = safeLoad('ph_bank', []); if(!Array.isArray(bankTx)) bankTx = [];
+let compDebts = safeLoad('ph_comp_debts', []); if(!Array.isArray(compDebts)) compDebts = [];
+let unmetRequests = safeLoad('ph_unmet', []); if(!Array.isArray(unmetRequests)) unmetRequests = [];
+let settings = safeLoad('ph_set', { name:"صيدليتي", phone:"", alertPhone:"", address:"", aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾", signature:"", gasUrl:"" });
+let lastAutoBackupDate = localStorage.getItem('ph_last_pdf_date') || '';
+let lastDriveSyncDate = localStorage.getItem('ph_last_drive_date') || '';
+let lastExpiryAlertDate = localStorage.getItem('ph_last_exp_alert') || '';
+let latestAlertMessage = '', cart = [], selectedCat = '', topPeriod = 'day', editingIdx = null, scannerLoaded = false, deferredPrompt = null;
+
+function save(){
+  try{
+    items = items.map(normalizeBatches);
+    window.items = items;
+    localStorage.setItem('ph_items', JSON.stringify(items));
+    localStorage.setItem('ph_catalog', JSON.stringify(catalog));
+    localStorage.setItem('ph_sales', JSON.stringify(sales));
+    localStorage.setItem('ph_bank', JSON.stringify(bankTx));
+    localStorage.setItem('ph_comp_debts', JSON.stringify(compDebts));
+    localStorage.setItem('ph_unmet', JSON.stringify(unmetRequests));
+    localStorage.setItem('ph_set', JSON.stringify(settings));
+  }catch(e){}
+}
+
+function upsertCatalog(name, serial, cat){
+  const k = normKey(name);
+  if(!k) return;
+  const prev = catalog[k] || { name: name.trim(), serial: '', cat: '' };
+  catalog[k] = { name: name.trim() || prev.name, serial: String(serial || '').trim() || prev.serial || '', cat: cat || prev.cat || '' };
+}
+
+function findCatalogMatch(qStr){
+  const q = normKey(qStr);
+  if(!q) return null;
+  if(catalog[q]) return catalog[q];
+  return Object.values(catalog).find(c => normKey(c.serial) === q && q !== '') || null;
+}
+
+function findItemMatch(qStr){
+  const q = normKey(qStr);
+  if(!q) return null;
+  const bySerial = items.find(i => normKey(i.serial) === q && q !== '');
+  if(bySerial) return bySerial;
+  return items.find(i => normKey(i.n) === q) || null;
+}
+
+window.findCatalogMatch = findCatalogMatch;
+window.findItemMatch = findItemMatch;
+
+function triggerScanner(target){
+  if(scannerLoaded && typeof window.openScanner === 'function'){ window.openScanner(target); return; }
+  const s = document.createElement('script');
+  s.src = './scanner.js';
+  s.onload = () => { scannerLoaded = true; if(typeof window.openScanner === 'function') window.openScanner(target); };
+  s.onerror = () => alert('تأكد من وجود ملف scanner.js بجانب index.html');
+  document.head.appendChild(s);
+}
+
+function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function signatureLine(){ const sig = (settings.signature || '').trim(); return sig ? `التوقيع: ${sig}` : 'التوقيع: ______________________'; }
+
+function daysUntilExp(expStr){
+  if(!expStr) return null;
+  const now = new Date(); now.setHours(0,0,0,0);
+  const exp = new Date(expStr + 'T00:00:00');
+  if(isNaN(exp.getTime())) return null;
+  return Math.ceil((exp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function getExpiryWarnings(){
+  const expired = [], soon = [];
+  items.forEach(it => {
+    const blist = Array.isArray(it.batches) && it.batches.length ? it.batches : [{ qty: it.q, exp: it.exp }];
+    blist.forEach((b, idx) => {
+      if(Number(b.qty || 0) <= 0) return;
+      const d = daysUntilExp(b.exp);
+      if(d === null) return;
+      const tag = blist.length > 1 ? ` [دفعة ${idx+1}: ${b.qty} علبة]` : '';
+      if(d < 0) expired.push(`${it.n}${tag} (منتهي: ${b.exp})`);
+      else if(d <= 30) soon.push(`${it.n}${tag} (ينتهي خلال ${d} يوم)`);
+    });
+  });
+  return { expired, soon };
+}
+
+function triggerLocalNotification(title, body){
+  latestAlertMessage = `${title}\n${body}`;
+  const banner = document.getElementById('alertBox'), txt = document.getElementById('alertText');
+  if(banner && txt){ txt.innerHTML = `<b>${title}</b> — ${body}`; banner.classList.remove('hidden'); }
+  if("Notification" in window && Notification.permission === "granted"){ try{ new Notification(title, { body }); }catch(e){} }
+}
+
+function sendAlertsToPhone(){
+  const rawPhone = (settings.alertPhone || settings.phone || '').replace(/[^\d]/g, '');
+  const msg = latestAlertMessage || `تنبيه نظام ${settings.name || 'صيدليتي'} (${todayISO()})`;
+  if(!rawPhone) return alert('أضف رقم الهاتف لتلقي التنبيهات في الإعدادات أولاً.');
+  window.open(`https://wa.me/${rawPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function checkExpiryAlerts(manual){
+  const { expired, soon } = getExpiryWarnings();
+  if(!expired.length && !soon.length) return;
+  const td = todayISO();
+  if(!manual && lastExpiryAlertDate === td) return;
+  const parts = [];
+  if(expired.length) parts.push(`منتهية (${expired.length}): ${expired.slice(0,4).join('، ')}`);
+  if(soon.length) parts.push(`قاربت على الانتهاء (${soon.length}): ${soon.slice(0,4).join('، ')}`);
+  triggerLocalNotification('تنبيه صلاحية الأدوية', parts.join(' | '));
+  lastExpiryAlertDate = td;
+  localStorage.setItem('ph_last_exp_alert', td);
+}
+
+function populateSettingsInputs(){
+  document.getElementById('sName').value = settings.name || '';
+  document.getElementById('sPhone').value = settings.phone || '';
+  document.getElementById('sAlertPhone').value = settings.alertPhone || '';
+  document.getElementById('sAddress').value = settings.address || '';
+  document.getElementById('sAya').value = settings.aya || '';
+  document.getElementById('sSignature').value = settings.signature || '';
+  document.getElementById('sGasUrl').value = settings.gasUrl || '';
+}
+
+function show(id, btn){
+  document.querySelectorAll('.page-section').forEach(d => d.classList.add('hidden'));
+  const target = document.getElementById(id);
+  if(target) target.classList.remove('hidden');
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  if(id === 'inv') renderInv(document.getElementById('invSearch')?.value || '');
+  if(id === 'rep') renderRep();
+  if(id === 'debts') renderDebts();
+  if(id === 'compDebts') renderCompDebts();
+  if(id === 'sale'){ renderSale(); renderUnmetList(); }
+  if(id === 'set') populateSettingsInputs();
+  renderDash();
+}
+
+function fillCategoriesUI(){
+  const sel = document.getElementById('nCat');
+  if(sel) sel.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+  const wrap = document.getElementById('catButtons');
+  if(wrap){
+    wrap.innerHTML = CATEGORIES.map(c => {
+      const act = selectedCat === c ? 'active' : '';
+      return `<button type="button" class="cat-pill ${act}" data-cat="${encodeURIComponent(c)}" onclick="selectCategory(decodeURIComponent(this.dataset.cat))">${c}</button>`;
+    }).join('');
+  }
+}
+
+function selectCategory(cat){ selectedCat = selectedCat === cat ? '' : cat; fillCategoriesUI(); renderSale(); }
+function stockTotalValue(){ return items.reduce((sum, it) => sum + (Number(it.s||0) * Number(it.q||0)), 0); }
+
+function setTopPeriod(p, btn){
+  topPeriod = p;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderTopSales();
+}
+
+function renderTopSales(){
+  const now = new Date();
+  const daysLimit = topPeriod === 'day' ? 1 : topPeriod === 'week' ? 7 : 30;
+  const minDate = new Date(now.getTime() - daysLimit * 24 * 60 * 60 * 1000).toISOString().slice(0,10);
+  const cnt = {};
+  sales.filter(s => s.date >= minDate).forEach(s => (s.items||[]).forEach(it => { cnt[it.n] = (cnt[it.n]||0) + Number(it.qtyBoxes || it.qty || 1); }));
+  const rows = Object.entries(cnt).sort((a,b) => b[1] - a[1]).slice(0,5);
+  document.getElementById('topList').innerHTML = rows.length ? rows.map(e => `<div style="padding:4px 0">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('') : 'لا توجد مبيعات في هذه الفترة';
+}
+
+function renderMarketDemand(){
+  const el = document.getElementById('marketDemandList');
+  if(!el) return;
+  const stats = {};
+  function ensure(name, serial){
+    const k = normKey(name);
+    if(!k) return null;
+    if(!stats[k]){ const c = findCatalogMatch(name) || findCatalogMatch(serial); stats[k] = { name: name.trim(), serial: serial || (c ? c.serial : ''), sold: 0, unmet: 0 }; }
+    else if(serial && !stats[k].serial) stats[k].serial = serial;
+    return stats[k];
+  }
+  sales.forEach(s => (s.items||[]).forEach(it => { const r = ensure(it.n, it.serial); if(r) r.sold += Number(it.qtyBoxes || it.qty || 1); }));
+  unmetRequests.forEach(u => { const r = ensure(u.name, u.serial); if(r) r.unmet += Number(u.qty || 1); });
+  const ranked = Object.values(stats).filter(x => x.sold > 0 || x.unmet > 0).map(x => ({ ...x, score: x.sold + x.unmet * 2 })).sort((a,b) => b.score - a.score).slice(0, 6);
+  el.innerHTML = ranked.length ? ranked.map((r, i) => {
+    const invItem = findItemMatch(r.serial || r.name);
+    const qNow = invItem ? Number(invItem.q || 0) : 0;
+    const statusTxt = qNow <= 0 ? `<span class="low">غير متوفر لديك (أولوية شراء)</span>` : `<span style="color:#0369a1">متوفر: ${qNow} علبة</span>`;
+    return `<div class="item"><div><b>${i+1}. ${r.name}</b> ${r.serial ? `<span class="cat">[${r.serial}]</span>` : ''}<br><small style="color:#475569">مبيعات: ${r.sold} • طلبات غير متوفرة: ${r.unmet}</small></div><div style="text-align:left">${statusTxt}</div></div>`;
+  }).join('') : '<div style="color:#64748b">لا توجد بيانات كافية بعد.</div>';
+}
+
+function renderDash(){
+  const td = todayISO(), t = sales.filter(s => s.date === td), sumT = t.reduce((a,s) => a + Number(s.total||0), 0);
+  const { expired, soon } = getExpiryWarnings(), lowItems = items.filter(i => Number(i.q) <= 5);
+  const alertCount = new Set([...lowItems.map(i => i.n), ...items.filter(i => (i.batches||[{qty:i.q,exp:i.exp}]).some(b => Number(b.qty||0) > 0 && daysUntilExp(b.exp) !== null && daysUntilExp(b.exp) <= 30)).map(i => i.n)]).size;
+  document.getElementById('dToday').textContent = fmt(sumT);
+  document.getElementById('dTodayN').textContent = t.length + ' فاتورة';
+  document.getElementById('dStockVal').textContent = fmt(stockTotalValue());
+  document.getElementById('dItems').textContent = items.length + ' صنف';
+  document.getElementById('dCompRem').textContent = fmt(compDebts.reduce((a,c) => a + Number(c.remaining||0), 0));
+  document.getElementById('dCompCnt').textContent = compDebts.length + ' سجل';
+  document.getElementById('dLow').textContent = alertCount + ' صنف';
+  document.getElementById('phName').textContent = '💊 ' + (settings.name || 'صيدليتي');
+  document.getElementById('phAya').textContent = settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾';
+  const lines = [];
+  expired.forEach(x => lines.push(`<div class="low">⛔ منتهي: ${x}</div>`));
+  soon.forEach(x => lines.push(`<div style="color:#b45309;font-weight:700">⏳ قارب الانتهاء: ${x}</div>`));
+  lowItems.forEach(i => lines.push(`<div>⚠️ ناقص: ${i.n} - المتبقي ${i.q}</div>`));
+  document.getElementById('lowList').innerHTML = lines.length ? lines.join('') : '✅ المخزون والصلاحية بحالة جيدة';
+  renderTopSales(); renderMarketDemand();
+}
