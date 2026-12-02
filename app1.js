@@ -379,38 +379,95 @@ window.applyScannedCode = function(rawCode){
 async function triggerScanner(target){
   _camTarget = target || 'sale';
   _scanLocked = false;
-  const modal = document.getElementById('scannerModal'), badge = document.getElementById('scannerEngineBadge'), hint = document.getElementById('scanHint'), manual = document.getElementById('manualScanInput'), vid = document.getElementById('camVideo');
+  if (window._camScanTimer) {
+    clearInterval(window._camScanTimer);
+    window._camScanTimer = null;
+  }
+  if (_camStream) {
+    _camStream.getTracks().forEach(t => t.stop());
+    _camStream = null;
+  }
+
+  const modal = document.getElementById('scannerModal');
+  const badge = document.getElementById('scannerEngineBadge');
+  const hint = document.getElementById('scanHint');
+  const manual = document.getElementById('manualBarcodeInput');
+  const vid = document.getElementById('scannerVideo');
+
   if(manual) manual.value = '';
   if(modal) modal.classList.add('open');
   if(badge) badge.textContent = 'جاري تشغيل الكاميرا ومحرك القراءة...';
-  if(hint) hint.textContent = 'ضع الباركود أو الرقم داخل مسار الشريط المتحرك.';
+  if(hint) hint.textContent = 'ضع الباركود أو الرقم داخل مسار الشريط المتحرك';
 
   try{
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       if(badge) badge.textContent = 'الكاميرا غير متاحة - استخدم الإدخال اليدوي';
       return;
     }
+
     _camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 640 },
+        height: { ideal: 480 }
+      },
       audio: false
     });
-    if(vid){ vid.srcObject = _camStream; await vid.play().catch(() => {}); }
+
+    if(vid){
+      vid.srcObject = _camStream;
+      vid.setAttribute('playsinline', 'true');
+      await vid.play().catch(() => {});
+    }
+
+    const stopScannerNow = () => {
+      _scanLocked = true;
+      if (window._camScanTimer) {
+        clearInterval(window._camScanTimer);
+        window._camScanTimer = null;
+      }
+      if (vid) {
+        vid.pause();
+        vid.srcObject = null;
+      }
+      if (_camStream) {
+        _camStream.getTracks().forEach(t => t.stop());
+        _camStream = null;
+      }
+    };
+
+    let busy = false;
 
     if('BarcodeDetector' in window && vid){
-      let fmts = ['ean_13','ean_8','code_128','code_39','code_93','upc_a','upc_e','qr_code','data_matrix','itf'];
+      let fmts = ['ean_13','ean_8','code_128','code_39','code_93','upc_a','upc_e','qr_code'];
       if(typeof BarcodeDetector.getSupportedFormats === 'function'){
-        try{ const sup = await BarcodeDetector.getSupportedFormats(); if(Array.isArray(sup) && sup.length) fmts = sup; }catch(_){}
+        try{
+          const sup = await BarcodeDetector.getSupportedFormats();
+          if(Array.isArray(sup) && sup.length) fmts = sup.filter(f => fmts.includes(f));
+        }catch(_){}
       }
       if(badge) badge.textContent = 'المحرك النشط: BarcodeDetector';
-      const det = new BarcodeDetector({ formats: fmts });
-      _camScanTimer = setInterval(async () => {
-        if(!_scanLocked && vid && vid.readyState === vid.HAVE_ENOUGH_DATA){
-          try{
-            const codes = await det.detect(vid);
-            if(codes && codes.length && codes[0].rawValue) window.applyScannedCode(codes[0].rawValue);
-          }catch(_){}
+      const det = new BarcodeDetector({ formats: fmts.length ? fmts : ['ean_13','code_128','qr_code'] });
+
+      window._camScanTimer = setInterval(async () => {
+        if(_scanLocked || busy || !vid || vid.readyState < 2) return;
+        busy = true;
+        try{
+          const codes = await det.detect(vid);
+          if(codes && codes.length && codes[0].rawValue){
+            const val = String(codes[0].rawValue).trim();
+            if(val){
+              stopScannerNow();
+              if(typeof window.applyScannedCode === 'function'){
+                window.applyScannedCode(val);
+              }
+            }
+          }
+        }catch(_){}
+        finally{
+          busy = false;
         }
-      }, 240);
+      }, 320);
       return;
     }
 
@@ -419,14 +476,22 @@ async function triggerScanner(target){
       if(badge) badge.textContent = 'المحرك النشط: ZXing';
       _zxingInst = new ZX();
       _zxingInst.decodeFromVideoElement(vid, (res) => {
-        if(res && typeof res.getText === 'function' && !_scanLocked) window.applyScannedCode(res.getText());
+        if(res && typeof res.getText === 'function' && !_scanLocked){
+          const val = String(res.getText()).trim();
+          if(val){
+            stopScannerNow();
+            if(typeof window.applyScannedCode === 'function'){
+              window.applyScannedCode(val);
+            }
+          }
+        }
       }).catch(() => {});
       return;
     }
+
     if(badge) badge.textContent = 'الكاميرا تعمل - أدخل الرقم يدوياً إذا لزم';
   }catch(_){
     if(badge) badge.textContent = 'تعذر تشغيل الكاميرا';
-    if(hint) hint.textContent = 'تحقق من إذن الكاميرا و HTTPS أو اكتب الرقم يدوياً.';
+    if(hint) hint.textContent = 'تحقق من إذن الكاميرا و HTTPS أو اكتب الرقم يدوياً';
   }
-                              }
-    
+}
