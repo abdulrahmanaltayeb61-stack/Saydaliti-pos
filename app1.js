@@ -476,7 +476,7 @@ async function verifyAndScanNow() {
     }
   }
 }
-const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbywwcZV0XB4SM3XIPaKUl48A3BEjPVlhXwp6rqDIfVqa_Yeu-LgCSZTUTfYQcpFgV2sGw/exec';
+const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbyXV8tGx-sFssOVLE5veh4gShcqb2nnVJsV4tbikAx1XdFOUkp0g5pSeDCc6_jLrcoNIA/exec';
 
 async function syncTodayOperationsToCloud(webAppUrl = CLOUD_REPORT_URL) {
   if (!webAppUrl || webAppUrl.indexOf('http') !== 0) return;
