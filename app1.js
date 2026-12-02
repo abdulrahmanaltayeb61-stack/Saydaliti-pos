@@ -375,7 +375,7 @@ window.applyScannedCode = function(rawCode){
     else if(hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
   }
 };        
-    async function verifyAndScanNow() {
+async function verifyAndScanNow() {
   const manual = document.getElementById('manualScanInput');
   const badge = document.getElementById('scannerEngineBadge');
   const hint = document.getElementById('scanHint');
@@ -407,18 +407,25 @@ window.applyScannedCode = function(rawCode){
     return;
   }
 
-  const snapCanvas = document.createElement('canvas');
-  snapCanvas.width = vid.videoWidth;
-  snapCanvas.height = vid.videoHeight;
-  const ctx = snapCanvas.getContext('2d');
-  ctx.drawImage(vid, 0, 0, snapCanvas.width, snapCanvas.height);
+  const vw = vid.videoWidth;
+  const vh = vid.videoHeight;
+  const cropW = Math.round(vw * 0.85);
+  const cropH = Math.round(vh * 0.45);
+  const cropX = Math.round((vw - cropW) / 2);
+  const cropY = Math.round((vh - cropH) / 2);
+
+  const cropCanvas = document.createElement('canvas');
+  cropCanvas.width = cropW;
+  cropCanvas.height = cropH;
+  const ctx = cropCanvas.getContext('2d');
+  ctx.drawImage(vid, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
   try {
     if ('BarcodeDetector' in window) {
       const det = new BarcodeDetector({
         formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'code_93', 'upc_a', 'upc_e', 'qr_code']
       });
-      const codes = await det.detect(snapCanvas);
+      const codes = await det.detect(cropCanvas);
       if (codes && codes.length && codes[0].rawValue) {
         const val = String(codes[0].rawValue).trim();
         if (manual) manual.value = val;
@@ -432,7 +439,7 @@ window.applyScannedCode = function(rawCode){
       const ZX = await ensureZXingScript();
       if (ZX && typeof ZX.BrowserMultiFormatReader === 'function') {
         const reader = new ZX.BrowserMultiFormatReader();
-        const res = await reader.decodeFromImageUrl(snapCanvas.toDataURL('image/png'));
+        const res = await reader.decodeFromImageUrl(cropCanvas.toDataURL('image/png'));
         if (res && res.getText) {
           const val = String(res.getText()).trim();
           if (manual) manual.value = val;
@@ -444,12 +451,11 @@ window.applyScannedCode = function(rawCode){
     }
 
     if (hint) {
-      hint.textContent = 'لم يتضح الباركود في اللقطة؛ عدّل المسافة أو اكتب الرقم في الحقل واضغط تحقق';
+      hint.textContent = 'ضع الباركود في منتصف الإطار واضغط تحقق، أو اكتب الرقم في الحقل واضغط تحقق';
     }
   } catch (_) {
     if (hint) {
       hint.textContent = 'تعذر قراءة اللقطة؛ اكتب الرقم في الحقل واضغط تحقق';
     }
   }
-        }
-    
+}
