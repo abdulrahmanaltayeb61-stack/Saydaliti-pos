@@ -476,3 +476,36 @@ async function verifyAndScanNow() {
     }
   }
 }
+const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbywwcZV0XB4SM3XIPaKUl48A3BEjPVlhXwp6rqDIfVqa_Yeu-LgCSZTUTfYQcpFgV2sGw/exec';
+
+async function syncTodayOperationsToCloud(webAppUrl = CLOUD_REPORT_URL) {
+  if (!webAppUrl || webAppUrl.indexOf('http') !== 0) return;
+
+  const safeParse = (k, def) => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || JSON.stringify(def));
+    } catch (_) {
+      return def;
+    }
+  };
+
+  const payload = {
+    sales: safeParse('ph_sales', []),
+    items: safeParse('ph_items', []),
+    catalog: safeParse('ph_catalog', {}),
+    bank: safeParse('ph_bank', []),
+    unmet: safeParse('ph_unmet', []),
+    debts: safeParse('ph_comp_debts', []),
+    settings: safeParse('ph_set', {})
+  };
+
+  try {
+    await fetch(webAppUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (_) {}
+    }
+
