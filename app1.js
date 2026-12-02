@@ -102,16 +102,33 @@ function triggerScanner(target){
     scannerLoaded = true;
     if(typeof window.openScanner === 'function'){
       window.openScanner(target);
-    }else if(hint){
-      hint.textContent = 'تم تحميل scanner.js ولكن الدالة غير متاحة، ويمكنك إدخال الرقم يدوياً.';
+    }else{
+      const vid = document.getElementById('camVideo');
+      if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && vid){
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        }).then(stream => {
+          _camStream = stream;
+          vid.srcObject = stream;
+          vid.setAttribute('playsinline', 'true');
+          vid.play().catch(() => {});
+          if(badge) badge.textContent = 'الكاميرا تعمل - اضغط تحقق أو أدخل الرقم يدوياً';
+        }).catch(() => {
+          if(hint) hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
+        });
+      }else if(hint){
+        hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
+      }
     }
   };
   s.onerror = () => {
     if(badge) badge.textContent = 'لم يتم العثور على scanner.js';
-    if(hint) hint.textContent = 'تأكد من رفع ملف scanner.js بجانب index.html ثم أعد تحميل الصفحة. يمكنك كتابة الرقم يدوياً بالأسفل.';
+    if(hint) hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
   };
   document.head.appendChild(s);
 }
+
 
 
 function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
