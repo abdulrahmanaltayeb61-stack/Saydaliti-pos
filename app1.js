@@ -375,7 +375,6 @@ window.applyScannedCode = function(rawCode){
     else if(hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
   }
 };
-
 async function triggerScanner(target){
   _camTarget = target || 'sale';
   _scanLocked = false;
@@ -391,13 +390,29 @@ async function triggerScanner(target){
   const modal = document.getElementById('scannerModal');
   const badge = document.getElementById('scannerEngineBadge');
   const hint = document.getElementById('scanHint');
-  const manual = document.getElementById('manualBarcodeInput');
-  const vid = document.getElementById('scannerVideo');
+  const manual = document.getElementById('manualScanInput');
+  const vid = document.getElementById('camVideo');
 
   if(manual) manual.value = '';
   if(modal) modal.classList.add('open');
   if(badge) badge.textContent = 'جاري تشغيل الكاميرا ومحرك القراءة...';
   if(hint) hint.textContent = 'ضع الباركود أو الرقم داخل مسار الشريط المتحرك';
+
+  const stopScannerNow = () => {
+    _scanLocked = true;
+    if (window._camScanTimer) {
+      clearInterval(window._camScanTimer);
+      window._camScanTimer = null;
+    }
+    if (vid) {
+      vid.pause();
+      vid.srcObject = null;
+    }
+    if (_camStream) {
+      _camStream.getTracks().forEach(t => t.stop());
+      _camStream = null;
+    }
+  };
 
   try{
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -419,22 +434,6 @@ async function triggerScanner(target){
       vid.setAttribute('playsinline', 'true');
       await vid.play().catch(() => {});
     }
-
-    const stopScannerNow = () => {
-      _scanLocked = true;
-      if (window._camScanTimer) {
-        clearInterval(window._camScanTimer);
-        window._camScanTimer = null;
-      }
-      if (vid) {
-        vid.pause();
-        vid.srcObject = null;
-      }
-      if (_camStream) {
-        _camStream.getTracks().forEach(t => t.stop());
-        _camStream = null;
-      }
-    };
 
     let busy = false;
 
@@ -491,7 +490,9 @@ async function triggerScanner(target){
 
     if(badge) badge.textContent = 'الكاميرا تعمل - أدخل الرقم يدوياً إذا لزم';
   }catch(_){
+    stopScannerNow();
     if(badge) badge.textContent = 'تعذر تشغيل الكاميرا';
     if(hint) hint.textContent = 'تحقق من إذن الكاميرا و HTTPS أو اكتب الرقم يدوياً';
   }
-}
+  }
+            
