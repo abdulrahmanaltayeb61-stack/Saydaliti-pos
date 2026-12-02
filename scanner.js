@@ -39,13 +39,14 @@
 
     try {
       const constraints = {
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          focusMode: 'continuous'
-        },
-        audio: false
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 640 },
+    height: { ideal: 480 }
+  },
+  audio: false
+};
+
       };
       mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       if (video) {
@@ -83,7 +84,7 @@
               }
             } catch (_) {}
           }
-        }, 280);
+        }, 350);
         return;
       }
 
@@ -163,11 +164,11 @@
       if (uSerEl) uSerEl.value = code;
       if (hitItem && uNameEl && !uNameEl.value) {
         uNameEl.value = hitItem.n;
-      } else if (hitCat && uNameEl && !uNameEl.value) {
+      } 
+      else if (hitCat && uNameEl && !uNameEl.value) {
         uNameEl.value = hitCat.name;
       }
     }
   };
-})();
-  };
-})();me')
+  })();
+  
