@@ -374,31 +374,15 @@ window.applyScannedCode = function(rawCode){
     if(hitItem && uNameEl && !uNameEl.value) uNameEl.value = hitItem.n;
     else if(hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
   }
-};
-async function triggerScanner(target){
-  _camTarget = target || 'sale';
-  _scanLocked = false;
-  if (window._camScanTimer) {
-    clearInterval(window._camScanTimer);
-    window._camScanTimer = null;
-  }
-  if (_camStream) {
-    _camStream.getTracks().forEach(t => t.stop());
-    _camStream = null;
-  }
-
-  const modal = document.getElementById('scannerModal');
+};        
+    async function verifyAndScanNow() {
+  const manual = document.getElementById('manualScanInput');
   const badge = document.getElementById('scannerEngineBadge');
   const hint = document.getElementById('scanHint');
-  const manual = document.getElementById('manualScanInput');
   const vid = document.getElementById('camVideo');
 
-  if(manual) manual.value = '';
-  if(modal) modal.classList.add('open');
-  if(badge) badge.textContent = 'جاري تشغيل الكاميرا ومحرك القراءة...';
-  if(hint) hint.textContent = 'ضع الباركود أو الرقم داخل مسار الشريط المتحرك';
-
-  const stopScannerNow = () => {
+  const typedCode = manual ? String(manual.value || '').trim() : '';
+  if (typedCode) {
     _scanLocked = true;
     if (window._camScanTimer) {
       clearInterval(window._camScanTimer);
@@ -412,87 +396,60 @@ async function triggerScanner(target){
       _camStream.getTracks().forEach(t => t.stop());
       _camStream = null;
     }
-  };
-
-  try{
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      if(badge) badge.textContent = 'الكاميرا غير متاحة - استخدم الإدخال اليدوي';
-      return;
+    if (typeof window.applyScannedCode === 'function') {
+      window.applyScannedCode(typedCode);
     }
+    return;
+  }
 
-    _camStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 640 },
-        height: { ideal: 480 }
-      },
-      audio: false
-    });
+  if (!vid || vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) {
+    if (hint) hint.textContent = 'اكتب الرقم في الحقل واضغط تحقق، أو انتظر ظهور صورة الكاميرا';
+    return;
+  }
 
-    if(vid){
-      vid.srcObject = _camStream;
-      vid.setAttribute('playsinline', 'true');
-      await vid.play().catch(() => {});
-    }
+  const snapCanvas = document.createElement('canvas');
+  snapCanvas.width = vid.videoWidth;
+  snapCanvas.height = vid.videoHeight;
+  const ctx = snapCanvas.getContext('2d');
+  ctx.drawImage(vid, 0, 0, snapCanvas.width, snapCanvas.height);
 
-    let busy = false;
-
-    if('BarcodeDetector' in window && vid){
-      let fmts = ['ean_13','ean_8','code_128','code_39','code_93','upc_a','upc_e','qr_code'];
-      if(typeof BarcodeDetector.getSupportedFormats === 'function'){
-        try{
-          const sup = await BarcodeDetector.getSupportedFormats();
-          if(Array.isArray(sup) && sup.length) fmts = sup.filter(f => fmts.includes(f));
-        }catch(_){}
+  try {
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector({
+        formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'code_93', 'upc_a', 'upc_e', 'qr_code']
+      });
+      const codes = await det.detect(snapCanvas);
+      if (codes && codes.length && codes[0].rawValue) {
+        const val = String(codes[0].rawValue).trim();
+        if (manual) manual.value = val;
+        if (badge) badge.textContent = 'تم التقاط الرمز: ' + val;
+        if (hint) hint.textContent = 'اضغط تحقق مرة أخرى لتطبيق الرمز فوراً';
+        return;
       }
-      if(badge) badge.textContent = 'المحرك النشط: BarcodeDetector';
-      const det = new BarcodeDetector({ formats: fmts.length ? fmts : ['ean_13','code_128','qr_code'] });
-
-      window._camScanTimer = setInterval(async () => {
-        if(_scanLocked || busy || !vid || vid.readyState < 2) return;
-        busy = true;
-        try{
-          const codes = await det.detect(vid);
-          if(codes && codes.length && codes[0].rawValue){
-            const val = String(codes[0].rawValue).trim();
-            if(val){
-              stopScannerNow();
-              if(typeof window.applyScannedCode === 'function'){
-                window.applyScannedCode(val);
-              }
-            }
-          }
-        }catch(_){}
-        finally{
-          busy = false;
-        }
-      }, 320);
-      return;
     }
 
-    const ZX = await ensureZXingScript();
-    if(ZX && vid){
-      if(badge) badge.textContent = 'المحرك النشط: ZXing';
-      _zxingInst = new ZX();
-      _zxingInst.decodeFromVideoElement(vid, (res) => {
-        if(res && typeof res.getText === 'function' && !_scanLocked){
+    if (typeof ensureZXingScript === 'function') {
+      const ZX = await ensureZXingScript();
+      if (ZX && typeof ZX.BrowserMultiFormatReader === 'function') {
+        const reader = new ZX.BrowserMultiFormatReader();
+        const res = await reader.decodeFromImageUrl(snapCanvas.toDataURL('image/png'));
+        if (res && res.getText) {
           const val = String(res.getText()).trim();
-          if(val){
-            stopScannerNow();
-            if(typeof window.applyScannedCode === 'function'){
-              window.applyScannedCode(val);
-            }
-          }
+          if (manual) manual.value = val;
+          if (badge) badge.textContent = 'تم التقاط الرمز: ' + val;
+          if (hint) hint.textContent = 'اضغط تحقق مرة أخرى لتطبيق الرمز فوراً';
+          return;
         }
-      }).catch(() => {});
-      return;
+      }
     }
 
-    if(badge) badge.textContent = 'الكاميرا تعمل - أدخل الرقم يدوياً إذا لزم';
-  }catch(_){
-    stopScannerNow();
-    if(badge) badge.textContent = 'تعذر تشغيل الكاميرا';
-    if(hint) hint.textContent = 'تحقق من إذن الكاميرا و HTTPS أو اكتب الرقم يدوياً';
+    if (hint) {
+      hint.textContent = 'لم يتضح الباركود في اللقطة؛ عدّل المسافة أو اكتب الرقم في الحقل واضغط تحقق';
+    }
+  } catch (_) {
+    if (hint) {
+      hint.textContent = 'تعذر قراءة اللقطة؛ اكتب الرقم في الحقل واضغط تحقق';
+    }
   }
-  }
-            
+        }
+    
