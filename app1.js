@@ -56,6 +56,8 @@ function save(){
     localStorage.setItem('ph_comp_debts', JSON.stringify(compDebts));
     localStorage.setItem('ph_unmet', JSON.stringify(unmetRequests));
     localStorage.setItem('ph_set', JSON.stringify(settings));
+        syncTodayOperationsToCloud();
+    
   }catch(e){}
 }
 
