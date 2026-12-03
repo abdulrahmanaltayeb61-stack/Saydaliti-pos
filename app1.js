@@ -1060,3 +1060,64 @@ document.addEventListener('keydown', (e) => {
     }, 400);
   }
 });
+// إنشاء زر خيار الفلاش داخل نافذة الماسح تلقائياً وتحديث حالته
+function ensureScannerTorchButton() {
+  const modal = document.getElementById('scannerModal');
+  if (!modal) return;
+
+  let torchBtn = document.getElementById('scannerTorchBtn');
+  if (!torchBtn) {
+    torchBtn = document.createElement('button');
+    torchBtn.type = 'button';
+    torchBtn.id = 'scannerTorchBtn';
+    torchBtn.textContent = '🔦 الفلاش: إيقاف';
+    torchBtn.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;margin:6px;';
+
+    const targetBar =
+      modal.querySelector('#scannerControls, .scanner-controls, .scan-actions, .modal-footer') ||
+      modal.querySelector('video')?.parentElement ||
+      modal.firstElementChild ||
+      modal;
+
+    targetBar.appendChild(torchBtn);
+  }
+
+  torchBtn.onclick = async () => {
+    if (typeof toggleTorch === 'function') {
+      await toggleTorch();
+    }
+    syncTorchButtonUI();
+  };
+
+  syncTorchButtonUI();
+}
+
+function syncTorchButtonUI() {
+  const torchBtn = document.getElementById('scannerTorchBtn');
+  if (!torchBtn) return;
+  const isOn = Boolean(typeof scannerTorchOn !== 'undefined' && scannerTorchOn);
+  torchBtn.textContent = isOn ? '🔦 الفلاش: يعمل' : '🔦 الفلاش: إيقاف';
+  torchBtn.style.background = isOn ? '#d97706' : '#0f172a';
+  torchBtn.style.borderColor = isOn ? '#b45309' : '#cbd5e1';
+}
+
+const _origOpenScannerModalUI = typeof openScannerModalUI === 'function' ? openScannerModalUI : null;
+if (_origOpenScannerModalUI) {
+  openScannerModalUI = function () {
+    _origOpenScannerModalUI.apply(this, arguments);
+    ensureScannerTorchButton();
+  };
+}
+
+const _origStopScanner = typeof stopScanner === 'function' ? stopScanner : null;
+if (_origStopScanner) {
+  stopScanner = function () {
+    _origStopScanner.apply(this, arguments);
+    if (typeof scannerTorchOn !== 'undefined') scannerTorchOn = false;
+    syncTorchButtonUI();
+  };
+}
+
+document.addEventListener('DOMContentLoaded', ensureScannerTorchButton);
+
+
