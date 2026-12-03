@@ -41,22 +41,41 @@ function rmCart(i){ cart.splice(i,1); renderCart(); }
 function clearCart(){ cart = []; renderCart(); }
 
 function deductFromBatches(it, qtyBoxes){
-  normalizeBatches(it); let rem = Number(qtyBoxes || 0);
+  if (!it) return;
+  normalizeBatches(it);
+  let rem = Number(qtyBoxes || 0);
   for(let i = 0; i < it.batches.length && rem > 0; i++){
-    const bQty = Number(it.batches[i].qty || 0); if(bQty <= 0) continue;
-    const take = Math.min(bQty, rem); it.batches[i].qty = Number((bQty - take).toFixed(3)); rem = Number((rem - take).toFixed(3));
+    const bQty = Number(it.batches[i].qty || 0);
+    if(bQty <= 0) continue;
+    const take = Math.min(bQty, rem);
+    it.batches[i].qty = Number((bQty - take).toFixed(3));
+    rem = Number((rem - take).toFixed(3));
   }
-  it.batches = it.batches.filter(b => Number(b.qty || 0) > 0); normalizeBatches(it);
+  const newTotal = Number(it.batches.reduce((sum, b) => sum + Number(b.qty || 0), 0).toFixed(3));
+  it.q = Math.max(0, newTotal);
+  it.batches = it.batches.filter(b => Number(b.qty || 0) > 0);
+  if (it.q <= 0) {
+    it.q = 0;
+    it.batches = [];
+  } else {
+    normalizeBatches(it);
+  }
 }
 
 function checkout(){
   if(!cart.length) return alert('السلة فارغة');
   const pay = document.getElementById('payType').value, cust = (document.getElementById('custName').value || '').trim() || (pay === 'دين' ? 'زبون آجل' : 'زبون نقدي'), phone = (document.getElementById('custPhone').value || '').trim();
   const inv = { id: 'INV-' + String(sales.length + 101).padStart(4,'0'), date: todayISO(), time: new Date().toLocaleTimeString('ar-EG'), cust, phone, pay, total: cart.reduce((s,c) => s + c.lineTotal, 0), items: cart.map(c => ({ n: c.name, serial: c.serial || '', unit: c.unitLabel, qty: c.count, price: c.unitPrice, lineTotal: c.lineTotal, qtyBoxes: c.qtyBoxes })) };
-  cart.forEach(c => { if(items[c.idx]) deductFromBatches(items[c.idx], c.qtyBoxes); });
+  cart.forEach(c => {
+    const targetItem = items[c.idx] && normKey(items[c.idx].n) === normKey(c.name)
+      ? items[c.idx]
+      : (findItemMatch(c.serial || c.name) || items[c.idx]);
+    if(targetItem) deductFromBatches(targetItem, c.qtyBoxes);
+  });
   sales.unshift(inv); cart = []; document.getElementById('custName').value = ''; document.getElementById('custPhone').value = '';
   save(); renderCart(); renderSale(); renderInv(document.getElementById('invSearch')?.value || ''); renderDash(); openSalesInvoice(0);
 }
+
 
 function renderInv(q){
   const totEl = document.getElementById('invTotalValue'); if(totEl) totEl.textContent = fmt(stockTotalValue());
