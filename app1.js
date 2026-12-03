@@ -1120,4 +1120,71 @@ if (_origStopScanner) {
 
 document.addEventListener('DOMContentLoaded', ensureScannerTorchButton);
 
+// مزامنة المخزون تلقائياً بعد أي عملية بيع أو حفظ، وتحديث شاشة المخزون والتنبيهات
+function syncStockAfterSaleAndRefreshUI() {
+  if (!Array.isArray(window.items) && Array.isArray(items)) {
+    window.items = items;
+  }
+  if (Array.isArray(window.items)) {
+    window.items = window.items.map(normalizeBatches);
+    items = window.items;
+  }
+
+  try {
+    localStorage.setItem('ph_items', JSON.stringify(items));
+    localStorage.setItem('ph_sales', JSON.stringify(sales));
+  } catch (_) {}
+
+  if (typeof renderDash === 'function') {
+    renderDash();
+  }
+  if (typeof renderInv === 'function') {
+    const invSec = document.getElementById('inv');
+    const searchVal = document.getElementById('invSearch')?.value || '';
+    if (!invSec || !invSec.classList.contains('hidden')) {
+      renderInv(searchVal);
+    }
+  }
+  if (typeof checkExpiryAlerts === 'function') {
+    checkExpiryAlerts(true);
+  }
+}
+
+// ربط تلقائي بعد أي حفظ أو إتمام بيع
+if (typeof save === 'function' && !save._stockSynced) {
+  const _origSaveForStock = save;
+  save = function (...args) {
+    const res = _origSaveForStock.apply(this, args);
+    if (Array.isArray(window.items)) {
+      window.items = window.items.map(normalizeBatches);
+      items = window.items;
+      try { localStorage.setItem('ph_items', JSON.stringify(items)); } catch (_) {}
+    }
+    if (typeof renderDash === 'function') renderDash();
+    if (typeof renderInv === 'function') {
+      const invSec = document.getElementById('inv');
+      if (!invSec || !invSec.classList.contains('hidden')) {
+        renderInv(document.getElementById('invSearch')?.value || '');
+      }
+    }
+    return res;
+  };
+  save._stockSynced = true;
+}
+
+// مراقبة النقر على أزرار إتمام/تأكيد البيع لضمان تحديث المخزون والتنبيهات فوراً
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const txt = (btn.textContent || '').trim();
+  const isSaleConfirm =
+    /إتمام|تأكيد|بيع|حفظ الفاتورة|دفع/i.test(txt) &&
+    !btn.closest('#scannerModal, #clearanceConfirmOverlay, #alertsClearanceDrawer');
+
+  if (isSaleConfirm) {
+    setTimeout(() => {
+      syncStockAfterSaleAndRefreshUI();
+    }, 150);
+  }
+});
 
