@@ -86,12 +86,33 @@ window.findCatalogMatch = findCatalogMatch;
 window.findItemMatch = findItemMatch;
 
 let activeScanTarget = null;
+let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false;
+
+function detectScanModeFromTarget(target) {
+  if (target === 'add' || target === 'unmet' || target === 'sale') {
+    return target;
+  }
+  const el = typeof target === 'string'
+    ? (document.getElementById(target) || document.querySelector(target))
+    : target;
+
+  if (el) {
+    if (el.id === 'nSerial' || el.closest?.('#addModal, #addDrugModal, [data-mode="add"]')) {
+      return 'add';
+    }
+    if (el.id === 'uSerial' || el.closest?.('#unmetModal, [data-mode="unmet"]')) {
+      return 'unmet';
+    }
+  }
+  return _camTarget || 'sale';
+}
 
 function triggerScanner(target) {
   activeScanTarget = target || null;
-  if (typeof target === 'string') {
+  if (typeof target === 'string' && target !== 'add' && target !== 'sale' && target !== 'unmet') {
     activeScanTarget = document.getElementById(target) || document.querySelector(target);
   }
+  _camTarget = detectScanModeFromTarget(target);
 
   const modal = document.getElementById('scannerModal');
   const badge = document.getElementById('scannerEngineBadge');
@@ -310,8 +331,6 @@ function playBeepSound(){
   }catch(_){}
 }
 
-let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false;
-
 function ensureZXingScript(){
   return new Promise((resolve) => {
     if(window.ZXing && window.ZXing.BrowserMultiFormatReader) return resolve(window.ZXing);
@@ -411,19 +430,18 @@ function applyCodeToSystem(rawCode) {
 
   playBeepSound();
 
-  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
-    activeScanTarget.value = code;
-    activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
-    activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
   const hitItem = typeof findItemMatch === 'function' ? findItemMatch(code) : null;
   const hitCat = typeof findCatalogMatch === 'function' ? findCatalogMatch(code) : null;
 
-  // 1. حالة إضافة دواء: تنزل المعلومات في خانة الرقم (والبيانات المساعدة إن وُجدت)
+  // 1. إضافة دواء: ينزل الرقم في خانة رقم الشركة مباشرة ولا يُشترط وجوده مسبقاً
   if (_camTarget === 'add') {
     populateDrugDetailsForAdd(code, hitItem, hitCat);
-    notifyScanMessage(`تم التقاط الباركود للإضافة: ${code}`);
+    if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget && activeScanTarget.id !== 'nSerial') {
+      activeScanTarget.value = code;
+      activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
+      activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    notifyScanMessage(`تم وضع رقم الشركة: ${code}`);
     stopScanner();
     const modal = document.getElementById('scannerModal');
     if (modal) modal.classList.remove('open');
@@ -431,7 +449,7 @@ function applyCodeToSystem(rawCode) {
     return;
   }
 
-  // 2. حالة الطلبات غير المتوفرة
+  // 2. الطلبات غير المتوفرة
   if (_camTarget === 'unmet') {
     const uSerEl = document.getElementById('uSerial');
     const uNameEl = document.getElementById('uDrugName');
@@ -445,7 +463,13 @@ function applyCodeToSystem(rawCode) {
     return;
   }
 
-  // 3. حالة البيع / التحقق من المخزون (الافتراضي)
+  // 3. عملية البيع / التحقق من المخزون
+  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
+    activeScanTarget.value = code;
+    activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   if (!hitItem) {
     notifyScanMessage(`غير متوفر هذا الصنف (${code})`, true);
     alert(`غير متوفر هذا الصنف (${code})`);
@@ -461,7 +485,6 @@ function applyCodeToSystem(rawCode) {
     return;
   }
 
-  // الصنف مسجل ومتوفر في المخزون -> إنزال الرقم والاسم وكل معلومات الدواء
   const sEl = document.getElementById('search');
   if (sEl) {
     sEl.value = hitItem.serial || hitItem.n || code;
@@ -504,7 +527,6 @@ window.applyScannedCode = function (rawCode) {
   applyCodeToSystem(rawCode);
 };
 
-// التقاط صورة ثابتة من الكاميرا وقراءة الباركود منها عبر ZXing
 async function captureAndDecodePhoto() {
   const manual = document.getElementById('manualScanInput');
   const typedCode = manual ? String(manual.value || '').trim() : '';
@@ -599,7 +621,6 @@ async function startScanner() {
 
     notifyScanMessage('وجّه الباركود ثم اضغط على الصورة أو زر التقاط/تحقق');
 
-    // التقاط وفحص صورة تلقائياً كل 1.2 ثانية بدون بث مستمر للقراءة
     if (_camScanTimer) clearInterval(_camScanTimer);
     _camScanTimer = setInterval(async () => {
       if (!scannerRunning || _scanLocked) return;
