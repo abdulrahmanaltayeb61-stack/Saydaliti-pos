@@ -88,6 +88,28 @@ window.findItemMatch = findItemMatch;
 let activeScanTarget = null;
 let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false, _isDecodingFrame = false;
 
+function clearManualScanInput() {
+  const manual = document.getElementById('manualScanInput');
+  if (manual) {
+    manual.value = '';
+    manual.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+function isItemExpired(it) {
+  if (!it) return false;
+  const blist = Array.isArray(it.batches) && it.batches.length
+    ? it.batches.filter(b => Number(b.qty || 0) > 0)
+    : (Number(it.q || 0) > 0 ? [{ qty: it.q, exp: it.exp }] : []);
+
+  if (!blist.length) return false;
+  const hasValidNonExpired = blist.some(b => {
+    const d = daysUntilExp(b.exp);
+    return d === null || d >= 0;
+  });
+  return !hasValidNonExpired;
+}
+
 function detectScanModeFromTarget(target) {
   if (target === 'add' || target === 'unmet' || target === 'sale') {
     return target;
@@ -97,7 +119,7 @@ function detectScanModeFromTarget(target) {
     : target;
 
   if (el) {
-    if (el.id === 'nSerial' || el.closest?.('#addModal, #addDrugModal, [data-mode="add"]')) {
+    if (el.id === 'nSerial' || el.closest?.('#addModal, #addDrugModal, #add, [data-mode="add"]')) {
       return 'add';
     }
     if (el.id === 'uSerial' || el.closest?.('#unmetModal, [data-mode="unmet"]')) {
@@ -108,17 +130,19 @@ function detectScanModeFromTarget(target) {
 }
 
 function openScannerModalUI() {
+  clearManualScanInput();
   const modal = document.getElementById('scannerModal');
   if (modal) {
     modal.classList.add('open');
     modal.classList.add('show');
     modal.classList.add('active');
     modal.classList.remove('hidden');
-    modal.style.display = 'block';
+    modal.style.display = 'flex';
   }
 }
 
 function closeScannerModalUI() {
+  clearManualScanInput();
   const modal = document.getElementById('scannerModal');
   if (modal) {
     modal.classList.remove('open');
@@ -136,7 +160,7 @@ function scrollToRelevantData(mode) {
     } else if (mode === 'unmet') {
       targetEl = document.getElementById('uSerial') || document.getElementById('uDrugName');
     } else {
-      targetEl = document.getElementById('scannedDrugInfo') || document.getElementById('scanResultDetails') || document.getElementById('search');
+      targetEl = document.getElementById('search') || document.getElementById('scannedDrugInfo') || document.getElementById('scanResultDetails');
     }
     if (targetEl && typeof targetEl.scrollIntoView === 'function') {
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -430,35 +454,22 @@ function notifyScanMessage(msg, isError = false) {
   }
   if (badge) badge.textContent = msg;
   if (hint) hint.textContent = msg;
+  if (isError) {
+    triggerLocalNotification('تنبيه الماسح', msg);
+  }
 }
 
-function populateDrugDetailsForAdd(code, hitItem, hitCat) {
+function setSerialFieldValue(code) {
   const serEl = document.getElementById('nSerial');
-  const nameEl = document.getElementById('nName');
-  const sellEl = document.getElementById('nSell');
-  const buyEl = document.getElementById('nBuy');
-  const catEl = document.getElementById('nCat');
-  const expEl = document.getElementById('nExp');
-  const mfgEl = document.getElementById('nMfg');
-
   if (serEl) {
     serEl.value = code;
     serEl.dispatchEvent(new Event('input', { bubbles: true }));
     serEl.dispatchEvent(new Event('change', { bubbles: true }));
   }
-
-  const src = hitItem || hitCat;
-  if (src) {
-    if (nameEl && !nameEl.value.trim()) nameEl.value = src.n || src.name || '';
-    if (hitItem) {
-      if (sellEl && !sellEl.value && hitItem.s !== undefined) sellEl.value = hitItem.s;
-      if (buyEl && !buyEl.value && hitItem.b !== undefined) buyEl.value = hitItem.b;
-      if (catEl && hitItem.c) catEl.value = hitItem.c;
-      if (expEl && !expEl.value && hitItem.exp) expEl.value = hitItem.exp;
-      if (mfgEl && !mfgEl.value && hitItem.mfg) mfgEl.value = hitItem.mfg;
-    } else if (hitCat && catEl && hitCat.cat) {
-      catEl.value = hitCat.cat;
-    }
+  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
+    activeScanTarget.value = code;
+    activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
   }
 }
 
@@ -469,70 +480,83 @@ function applyCodeToSystem(rawCode) {
 
   playBeepSound();
 
-  const manual = document.getElementById('manualScanInput');
-  if (manual) manual.value = code;
+  // إغلاق الكاميرا والنافذة وتصفير الرقم فوراً بمجرد القراءة
+  stopScanner();
+  closeScannerModalUI();
 
   const hitItem = typeof findItemMatch === 'function' ? findItemMatch(code) : null;
   const hitCat = typeof findCatalogMatch === 'function' ? findCatalogMatch(code) : null;
 
-  // 1. إضافة دواء: ينزل الرقم في خانة رقم الشركة، يقفل الكاميرا، وينزل للبيانات تحت
+  // 1. وضع الإضافة: ينقل الرقم إلى خانة رقم الشركة مباشرة
   if (_camTarget === 'add') {
-    populateDrugDetailsForAdd(code, hitItem, hitCat);
-    if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget && activeScanTarget.id !== 'nSerial') {
-      activeScanTarget.value = code;
-      activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
-      activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
+    setSerialFieldValue(code);
+    const nameEl = document.getElementById('nName');
+    const src = hitItem || hitCat;
+    if (src && nameEl && !nameEl.value.trim()) {
+      nameEl.value = src.n || src.name || '';
     }
-    notifyScanMessage(`تم وضع رقم الشركة: ${code}`);
-    stopScanner();
-    closeScannerModalUI();
+    notifyScanMessage(`تم نقل الرقم إلى خانة رقم الشركة: ${code}`);
     scrollToRelevantData('add');
     setTimeout(() => { _scanLocked = false; }, 350);
     return;
   }
 
-  // 2. الطلبات غير المتوفرة
+  // 2. وضع الطلبات غير المتوفرة
   if (_camTarget === 'unmet') {
     const uSerEl = document.getElementById('uSerial');
     const uNameEl = document.getElementById('uDrugName');
     if (uSerEl) uSerEl.value = code;
     if (hitItem && uNameEl && !uNameEl.value) uNameEl.value = hitItem.n;
     else if (hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
-    stopScanner();
-    closeScannerModalUI();
     scrollToRelevantData('unmet');
     setTimeout(() => { _scanLocked = false; }, 350);
     return;
   }
 
-  // 3. عملية البيع: يقفل الكاميرا وينزل للبيانات تحت
-  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
+  // 3. وضع البيع: ينقل الرقم إلى خانة البحث/رقم الشركة ويتحقق من وجوده وصلاحيته وكميته
+  const sEl = document.getElementById('search');
+  if (sEl) {
+    sEl.value = code;
+    sEl.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget && activeScanTarget !== sEl) {
     activeScanTarget.value = code;
     activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
     activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  stopScanner();
-  closeScannerModalUI();
-
   if (!hitItem) {
-    notifyScanMessage(`غير متوفر هذا الصنف (${code})`, true);
+    const msg = `هذا الدواء غير موجود في المخزون (${code})`;
+    notifyScanMessage(msg, true);
+    if (typeof renderSale === 'function') renderSale();
     scrollToRelevantData('sale');
-    alert(`غير متوفر هذا الصنف (${code})`);
-    setTimeout(() => { _scanLocked = false; }, 500);
+    alert(msg);
+    setTimeout(() => { _scanLocked = false; }, 450);
     return;
   }
 
   const qtyNow = Number(hitItem.q || 0);
   if (qtyNow <= 0) {
-    notifyScanMessage(`نفذ من المخزون: ${hitItem.n}`, true);
+    const msg = `هذا الدواء نفذ من المخزون: ${hitItem.n} (${code})`;
+    notifyScanMessage(msg, true);
+    if (typeof renderSale === 'function') renderSale();
     scrollToRelevantData('sale');
-    alert(`نفذ من المخزون: ${hitItem.n}`);
-    setTimeout(() => { _scanLocked = false; }, 500);
+    alert(msg);
+    setTimeout(() => { _scanLocked = false; }, 450);
     return;
   }
 
-  const sEl = document.getElementById('search');
+  if (isItemExpired(hitItem)) {
+    const msg = `تنبيه: هذا الدواء منتهي الصلاحية (${hitItem.n} - انتهاء: ${hitItem.exp || 'غير محدد'})`;
+    notifyScanMessage(msg, true);
+    if (typeof renderSale === 'function') renderSale();
+    scrollToRelevantData('sale');
+    alert(msg);
+    setTimeout(() => { _scanLocked = false; }, 450);
+    return;
+  }
+
+  // الصنف موجود ومتوفر وغير منتهي -> إنزال البيانات وإضافته للبيع
   if (sEl) {
     sEl.value = hitItem.serial || hitItem.n || code;
     sEl.dispatchEvent(new Event('input', { bubbles: true }));
@@ -572,7 +596,6 @@ window.applyScannedCode = function (rawCode) {
   applyCodeToSystem(rawCode);
 };
 
-// التقاط صورة ثابتة من الكاميرا وقراءة الباركود تلقائياً عبر ZXing
 async function captureAndDecodePhoto(isAuto = false) {
   if (_scanLocked || _isDecodingFrame) return;
 
@@ -600,19 +623,11 @@ async function captureAndDecodePhoto(isAuto = false) {
 
     const vw = vid.videoWidth;
     const vh = vid.videoHeight;
-
-    // فحص لقطة كاملة أولاً لالتقاط الباركود تلقائياً أينما ظهر في الصورة
     const photoCanvas = document.getElementById('scanPhotoCanvas') || document.createElement('canvas');
     photoCanvas.width = vw;
     photoCanvas.height = vh;
     const ctx = photoCanvas.getContext('2d');
     ctx.drawImage(vid, 0, 0, vw, vh);
-
-    const previewImg = document.getElementById('scanCapturedPreview');
-    if (previewImg && !isAuto) {
-      previewImg.src = photoCanvas.toDataURL('image/jpeg', 0.85);
-      previewImg.style.display = 'block';
-    }
 
     const reader = new ZX.BrowserMultiFormatReader();
     const res = await reader.decodeFromImageUrl(photoCanvas.toDataURL('image/jpeg', 0.85));
@@ -641,7 +656,6 @@ async function verifyAndScanNow() {
   await captureAndDecodePhoto(false);
 }
 
-// ربط تلقائي لأي زر مكتوب عليه "تأكيد" داخل نافذة الماسح إن لم يكن مربوطاً مسبقاً
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
