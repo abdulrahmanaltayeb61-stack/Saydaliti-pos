@@ -86,49 +86,22 @@ function findItemMatch(qStr){
 window.findCatalogMatch = findCatalogMatch;
 window.findItemMatch = findItemMatch;
 
-function triggerScanner(target){
-  const modal = document.getElementById('scannerModal');
-  const badge = document.getElementById('scannerEngineBadge');
-  const hint = document.getElementById('scanHint');
-  if(modal) modal.classList.add('open');
-  if(badge) badge.textContent = 'جاري تشغيل الاسكنر...';
+let activeScanTarget = null;
 
-  if(scannerLoaded && typeof window.openScanner === 'function'){
-    window.openScanner(target);
-    return;
+function triggerScanner(target) {
+  activeScanTarget = target || null;
+  if (typeof target === 'string') {
+    activeScanTarget = document.getElementById(target) || document.querySelector(target);
   }
 
-  const s = document.createElement('script');
-  s.src = './scanner.js?v=' + Date.now();
-  s.onload = () => {
-    scannerLoaded = true;
-    if(typeof window.openScanner === 'function'){
-      window.openScanner(target);
-    }else{
-      const vid = document.getElementById('camVideo');
-      if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && vid){
-        navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        }).then(stream => {
-          _camStream = stream;
-          vid.srcObject = stream;
-          vid.setAttribute('playsinline', 'true');
-          vid.play().catch(() => {});
-          if(badge) badge.textContent = 'الكاميرا تعمل - اضغط تحقق أو أدخل الرقم يدوياً';
-        }).catch(() => {
-          if(hint) hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
-        });
-      }else if(hint){
-        hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
-      }
-    }
-  };
-  s.onerror = () => {
-    if(badge) badge.textContent = 'لم يتم العثور على scanner.js';
-    if(hint) hint.textContent = 'يمكنك كتابة الرقم في الحقل والضغط على تحقق';
-  };
-  document.head.appendChild(s);
+  const modal = document.getElementById('scannerModal');
+  const badge = document.getElementById('scannerEngineBadge');
+  if (modal) modal.classList.add('open');
+  if (badge) badge.textContent = 'جاري تشغيل الاسكنر...';
+
+  if (typeof startScanner === 'function') {
+    startScanner();
+  }
 }
 
 
@@ -480,34 +453,170 @@ async function verifyAndScanNow() {
 }
 const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbwbkDrINvLUP4UYkKYQKrSkDY4uGbFMnJCuhAnlpPnrarNYOhUafFwmULVb2frZz-5gtA/exec';
 
-async function syncTodayOperationsToCloud(webAppUrl = CLOUD_REPORT_URL) {
-  if (!webAppUrl || webAppUrl.indexOf('http') !== 0) return;
+async function verifyAndScanNow() {
+  const manual = document.getElementById('manualScanInput');
+  const typedCode = manual ? String(manual.value || '').trim() : '';
 
-  const safeParse = (k, def) => {
-    try {
-      return JSON.parse(localStorage.getItem(k) || JSON.stringify(def));
-    } catch (_) {
-      return def;
-    }
-  };
+  if (typeof stopScanner === 'function') {
+    stopScanner();
+  }
 
-  const payload = {
-    sales: safeParse('ph_sales', []),
-    items: safeParse('ph_items', []),
-    catalog: safeParse('ph_catalog', {}),
-    bank: safeParse('ph_bank', []),
-    unmet: safeParse('ph_unmet', []),
-    debts: safeParse('ph_comp_debts', []),
-    settings: safeParse('ph_set', {})
-  };
+  if (typedCode && typeof onScan === 'function') {
+    onScan(typedCode);
+  }
+}
+let scannerReader = null;
+let scannerStream = null;
+let scannerRunning = false;
+let lastScannedCode = "";
+let lastScanTime = 0;
+let scannerTorchOn = false;
+
+function onScan(code) {
+  const cleanCode = String(code || '').trim();
+  if (!cleanCode) return;
+
+  const statusEl = document.getElementById('scanStatus');
+  if (statusEl) {
+    statusEl.innerHTML = "✅ تم: <b style='color:#0d7a3e'>" + cleanCode + "</b>";
+  }
+  beepSound();
+
+  if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
+    activeScanTarget.value = cleanCode;
+    activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  const barcodeInput =
+    document.getElementById('manualScanInput') ||
+    document.getElementById('manualBarcodeInput') ||
+    document.querySelector('input[placeholder*="باركود"], input[id*="barcode"]');
+
+  if (barcodeInput && barcodeInput !== activeScanTarget) {
+    barcodeInput.value = cleanCode;
+    barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    barcodeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    barcodeInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }
+
+  if (typeof handleBarcodeScan === 'function') {
+    handleBarcodeScan(cleanCode);
+  }
+}
+
+function beepSound() {
+  try {
+    let ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = 'square'; o.frequency.value = 2000;
+    g.gain.setValueAtTime(0.3, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    o.start(); o.stop(ctx.currentTime + 0.08);
+    if (navigator.vibrate) navigator.vibrate(50);
+  } catch (e) {}
+}
+
+async function startScanner() {
+  if (scannerRunning) return;
+  scannerRunning = true;
+  const statusEl = document.getElementById('scanStatus');
+  if (statusEl) statusEl.innerText = "جارٍ تشغيل الكاميرا...";
 
   try {
-    await fetch(webAppUrl, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+    scannerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: "continuous" },
+      audio: false
     });
-  } catch (_) {}
+
+    let video = document.getElementById('scanVideo') || document.getElementById('camVideo');
+    if (!video) return;
+    video.srcObject = scannerStream;
+    await video.play();
+
+    video.onclick = async () => {
+      try {
+        let track = scannerStream.getVideoTracks()[0];
+        await track.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: 0.12 }] });
+        setTimeout(() => track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }), 700);
+      } catch (e) {}
+    };
+
+    scannerReader = new ZXing.BrowserMultiFormatReader();
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8,
+      ZXing.BarcodeFormat.CODE_128,
+      ZXing.BarcodeFormat.DATA_MATRIX,
+      ZXing.BarcodeFormat.UPC_A,
+      ZXing.BarcodeFormat.QR_CODE
+    ]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, false);
+    scannerReader.hints = hints;
+
+    if (statusEl) statusEl.innerText = "شغال - مرر الدواء قدام الكاميرا...";
+
+    let devices = await scannerReader.listVideoInputDevices();
+    let deviceId = devices[devices.length - 1].deviceId;
+
+    scannerReader.decodeFromVideoDevice(deviceId, video.id, (result, err) => {
+      if (result) {
+        let code = result.getText();
+        let now = Date.now();
+        if (code === lastScannedCode && now - lastScanTime < 1500) return;
+        lastScannedCode = code;
+        lastScanTime = now;
+        onScan(code);
+      }
+    });
+  } catch (e) {
+    if (statusEl) statusEl.innerText = "خطأ: " + e.message;
+    scannerRunning = false;
+  }
+}
+
+function stopScanner() {
+  scannerRunning = false;
+  if (scannerReader) scannerReader.reset();
+  if (scannerStream) scannerStream.getTracks().forEach(t => t.stop());
+  const statusEl = document.getElementById('scanStatus');
+  if (statusEl) statusEl.innerText = "تم إيقاف المسح";
+}
+
+async function toggleTorch() {
+  if (!scannerStream) return;
+  try {
+    let track = scannerStream.getVideoTracks()[0];
+    scannerTorchOn = !scannerTorchOn;
+    await track.applyConstraints({ advanced: [{ torch: scannerTorchOn }] });
+  } catch (e) {
+    alert("تلفونك ما بدعم الفلاش من المتصفح");
+  }
+}
+
+let usbBuffer = "";
+let usbTimer = null;
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (usbBuffer.trim().length > 0) {
+      const scanned = usbBuffer.trim();
+      usbBuffer = "";
+      clearTimeout(usbTimer);
+      onScan(scanned);
     }
+    return;
+  }
+
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    usbBuffer += e.key;
+    clearTimeout(usbTimer);
+    usbTimer = setTimeout(() => {
+      usbBuffer = "";
+    }, 400);
+  }
+});
+
 
