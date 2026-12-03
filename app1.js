@@ -325,11 +325,8 @@ function ensureZXingScript(){
   });
 }
 
-let scannerReader = null;
 let scannerStream = null;
 let scannerRunning = false;
-let lastScannedCode = "";
-let lastScanTime = 0;
 let scannerTorchOn = false;
 
 function stopScanner() {
@@ -337,14 +334,6 @@ function stopScanner() {
   if (_camScanTimer) {
     clearInterval(_camScanTimer);
     _camScanTimer = null;
-  }
-  if (scannerReader) {
-    try { scannerReader.reset(); } catch (_) {}
-    scannerReader = null;
-  }
-  if (_zxingInst) {
-    try { _zxingInst.reset(); } catch (_) {}
-    _zxingInst = null;
   }
   if (scannerStream) {
     try { scannerStream.getTracks().forEach(t => t.stop()); } catch (_) {}
@@ -354,7 +343,6 @@ function stopScanner() {
     try { _camStream.getTracks().forEach(t => t.stop()); } catch (_) {}
     _camStream = null;
   }
-
   const vid = document.getElementById('scanVideo') || document.getElementById('camVideo');
   if (vid) {
     try {
@@ -362,7 +350,6 @@ function stopScanner() {
       vid.srcObject = null;
     } catch (_) {}
   }
-
   const statusEl = document.getElementById('scanStatus');
   if (statusEl) statusEl.innerText = "تم إيقاف المسح";
 }
@@ -373,6 +360,49 @@ window.closeScanner = function () {
   const modal = document.getElementById('scannerModal');
   if (modal) modal.classList.remove('open');
 };
+
+function notifyScanMessage(msg, isError = false) {
+  const statusEl = document.getElementById('scanStatus');
+  const badge = document.getElementById('scannerEngineBadge');
+  const hint = document.getElementById('scanHint');
+  if (statusEl) {
+    statusEl.innerHTML = isError
+      ? `<span style="color:#dc2626;font-weight:700">${msg}</span>`
+      : `<span style="color:#0d7a3e;font-weight:700">${msg}</span>`;
+  }
+  if (badge) badge.textContent = msg;
+  if (hint) hint.textContent = msg;
+}
+
+function populateDrugDetailsForAdd(code, hitItem, hitCat) {
+  const serEl = document.getElementById('nSerial');
+  const nameEl = document.getElementById('nName');
+  const sellEl = document.getElementById('nSell');
+  const buyEl = document.getElementById('nBuy');
+  const catEl = document.getElementById('nCat');
+  const expEl = document.getElementById('nExp');
+  const mfgEl = document.getElementById('nMfg');
+
+  if (serEl) {
+    serEl.value = code;
+    serEl.dispatchEvent(new Event('input', { bubbles: true }));
+    serEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  const src = hitItem || hitCat;
+  if (src) {
+    if (nameEl && !nameEl.value.trim()) nameEl.value = src.n || src.name || '';
+    if (hitItem) {
+      if (sellEl && !sellEl.value && hitItem.s !== undefined) sellEl.value = hitItem.s;
+      if (buyEl && !buyEl.value && hitItem.b !== undefined) buyEl.value = hitItem.b;
+      if (catEl && hitItem.c) catEl.value = hitItem.c;
+      if (expEl && !expEl.value && hitItem.exp) expEl.value = hitItem.exp;
+      if (mfgEl && !mfgEl.value && hitItem.mfg) mfgEl.value = hitItem.mfg;
+    } else if (hitCat && catEl && hitCat.cat) {
+      catEl.value = hitCat.cat;
+    }
+  }
+}
 
 function applyCodeToSystem(rawCode) {
   const code = String(rawCode || '').trim();
@@ -390,47 +420,82 @@ function applyCodeToSystem(rawCode) {
   const hitItem = typeof findItemMatch === 'function' ? findItemMatch(code) : null;
   const hitCat = typeof findCatalogMatch === 'function' ? findCatalogMatch(code) : null;
 
-  stopScanner();
-  const modal = document.getElementById('scannerModal');
-  if (modal) modal.classList.remove('open');
+  // 1. حالة إضافة دواء: تنزل المعلومات في خانة الرقم (والبيانات المساعدة إن وُجدت)
+  if (_camTarget === 'add') {
+    populateDrugDetailsForAdd(code, hitItem, hitCat);
+    notifyScanMessage(`تم التقاط الباركود للإضافة: ${code}`);
+    stopScanner();
+    const modal = document.getElementById('scannerModal');
+    if (modal) modal.classList.remove('open');
+    setTimeout(() => { _scanLocked = false; }, 350);
+    return;
+  }
 
-  if (_camTarget === 'sale') {
-    const sEl = document.getElementById('search');
-    if (sEl) sEl.value = code;
-    if (typeof renderSale === 'function') renderSale();
-    const idx = hitItem ? items.indexOf(hitItem) : -1;
-    if (idx >= 0 && Number(items[idx].q) > 0 && typeof addSaleItem === 'function') {
-      addSaleItem(idx, 'box', 1);
-    } else if (!hitItem && hitCat && typeof openUnmetModal === 'function') {
-      openUnmetModal(hitCat.name, hitCat.serial);
-    }
-  } else if (_camTarget === 'add') {
-    const serEl = document.getElementById('nSerial');
-    const nameEl = document.getElementById('nName');
-    const sellEl = document.getElementById('nSell');
-    if (serEl) serEl.value = code;
-    if (hitItem && nameEl && !nameEl.value) {
-      nameEl.value = hitItem.n;
-      if (sellEl && !sellEl.value) sellEl.value = hitItem.s;
-    } else if (hitCat && nameEl && !nameEl.value) {
-      nameEl.value = hitCat.name;
-    }
-  } else if (_camTarget === 'unmet') {
+  // 2. حالة الطلبات غير المتوفرة
+  if (_camTarget === 'unmet') {
     const uSerEl = document.getElementById('uSerial');
     const uNameEl = document.getElementById('uDrugName');
     if (uSerEl) uSerEl.value = code;
     if (hitItem && uNameEl && !uNameEl.value) uNameEl.value = hitItem.n;
     else if (hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
+    stopScanner();
+    const modal = document.getElementById('scannerModal');
+    if (modal) modal.classList.remove('open');
+    setTimeout(() => { _scanLocked = false; }, 350);
+    return;
   }
 
-  setTimeout(() => { _scanLocked = false; }, 400);
+  // 3. حالة البيع / التحقق من المخزون (الافتراضي)
+  if (!hitItem) {
+    notifyScanMessage(`غير متوفر هذا الصنف (${code})`, true);
+    alert(`غير متوفر هذا الصنف (${code})`);
+    setTimeout(() => { _scanLocked = false; }, 600);
+    return;
+  }
+
+  const qtyNow = Number(hitItem.q || 0);
+  if (qtyNow <= 0) {
+    notifyScanMessage(`نفذ من المخزون: ${hitItem.n}`, true);
+    alert(`نفذ من المخزون: ${hitItem.n}`);
+    setTimeout(() => { _scanLocked = false; }, 600);
+    return;
+  }
+
+  // الصنف مسجل ومتوفر في المخزون -> إنزال الرقم والاسم وكل معلومات الدواء
+  const sEl = document.getElementById('search');
+  if (sEl) {
+    sEl.value = hitItem.serial || hitItem.n || code;
+    sEl.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  const infoBox = document.getElementById('scannedDrugInfo') || document.getElementById('scanResultDetails');
+  if (infoBox) {
+    infoBox.innerHTML = `
+      <div><b>الرقم:</b> ${hitItem.serial || code}</div>
+      <div><b>الاسم:</b> ${hitItem.n}</div>
+      <div><b>الفئة:</b> ${hitItem.c || '-'}</div>
+      <div><b>الرصيد المتاح:</b> ${qtyNow} علبة</div>
+      <div><b>سعر البيع:</b> ${fmt(hitItem.s || 0)}</div>
+      <div><b>تاريخ الانتهاء:</b> ${hitItem.exp || '-'}</div>
+    `;
+  }
+
+  const idx = items.indexOf(hitItem);
+  if (idx >= 0 && typeof addSaleItem === 'function') {
+    addSaleItem(idx, 'box', 1);
+  }
+  if (typeof renderSale === 'function') {
+    renderSale();
+  }
+
+  notifyScanMessage(`تم: ${hitItem.n} (${qtyNow} متوفر)`);
+  stopScanner();
+  const modal = document.getElementById('scannerModal');
+  if (modal) modal.classList.remove('open');
+  setTimeout(() => { _scanLocked = false; }, 350);
 }
 
 function onScan(code) {
-  const statusEl = document.getElementById('scanStatus');
-  if (statusEl && String(code || '').trim()) {
-    statusEl.innerHTML = "✅ تم: <b style='color:#0d7a3e'>" + String(code).trim() + "</b>";
-  }
   applyCodeToSystem(code);
 }
 
@@ -439,12 +504,10 @@ window.applyScannedCode = function (rawCode) {
   applyCodeToSystem(rawCode);
 };
 
-async function verifyAndScanNow() {
+// التقاط صورة ثابتة من الكاميرا وقراءة الباركود منها عبر ZXing
+async function captureAndDecodePhoto() {
   const manual = document.getElementById('manualScanInput');
-  const badge = document.getElementById('scannerEngineBadge');
-  const hint = document.getElementById('scanHint');
   const typedCode = manual ? String(manual.value || '').trim() : '';
-
   if (typedCode) {
     _scanLocked = false;
     onScan(typedCode);
@@ -453,7 +516,7 @@ async function verifyAndScanNow() {
 
   const vid = document.getElementById('scanVideo') || document.getElementById('camVideo');
   if (!vid || vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) {
-    if (hint) hint.textContent = 'اكتب الرقم في الحقل واضغط تحقق، أو شغّل الكاميرا أولاً';
+    notifyScanMessage('انتظر ظهور صورة الكاميرا أو اكتب الرقم يدوياً', true);
     return;
   }
 
@@ -464,45 +527,51 @@ async function verifyAndScanNow() {
   const cropX = Math.round((vw - cropW) / 2);
   const cropY = Math.round((vh - cropH) / 2);
 
-  const cropCanvas = document.createElement('canvas');
-  cropCanvas.width = cropW;
-  cropCanvas.height = cropH;
-  const ctx = cropCanvas.getContext('2d');
+  const photoCanvas = document.getElementById('scanPhotoCanvas') || document.createElement('canvas');
+  photoCanvas.width = cropW;
+  photoCanvas.height = cropH;
+  const ctx = photoCanvas.getContext('2d');
   ctx.drawImage(vid, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+  const previewImg = document.getElementById('scanCapturedPreview');
+  if (previewImg) {
+    previewImg.src = photoCanvas.toDataURL('image/png');
+    previewImg.style.display = 'block';
+  }
 
   try {
     const ZX = await ensureZXingScript();
-    if (ZX && typeof ZX.BrowserMultiFormatReader === 'function') {
-      const reader = new ZX.BrowserMultiFormatReader();
-      const res = await reader.decodeFromImageUrl(cropCanvas.toDataURL('image/png'));
-      if (res && res.getText) {
-        const val = String(res.getText()).trim();
-        if (manual) manual.value = val;
-        if (badge) badge.textContent = 'تم التقاط الرمز: ' + val;
-        _scanLocked = false;
-        onScan(val);
-        return;
-      }
+    if (!ZX || typeof ZX.BrowserMultiFormatReader !== 'function') {
+      notifyScanMessage('تعذر تحميل مكتبة المسح، أدخل الرقم يدوياً', true);
+      return;
     }
-    if (hint) hint.textContent = 'وجّه الباركود داخل الإطار واضغط تحقق، أو اكتب الرقم يدوياً';
+
+    const reader = new ZX.BrowserMultiFormatReader();
+    const res = await reader.decodeFromImageUrl(photoCanvas.toDataURL('image/png'));
+    if (res && res.getText) {
+      const code = String(res.getText()).trim();
+      if (manual) manual.value = code;
+      _scanLocked = false;
+      onScan(code);
+    } else {
+      notifyScanMessage('لم يتم التقاط باركود واضح؛ قرّب الباركود وأعد المحاولة', true);
+    }
   } catch (_) {
-    if (hint) hint.textContent = 'تعذر قراءة اللقطة؛ اكتب الرقم في الحقل واضغط تحقق';
+    notifyScanMessage('لم يتم التقاط باركود واضح؛ جرّب التقاط صورة أخرى', true);
   }
+}
+
+async function verifyAndScanNow() {
+  await captureAndDecodePhoto();
 }
 
 async function startScanner() {
   if (scannerRunning) return;
   _scanLocked = false;
   scannerRunning = true;
-
-  const statusEl = document.getElementById('scanStatus');
-  const badge = document.getElementById('scannerEngineBadge');
-  if (statusEl) statusEl.innerText = "جارٍ تشغيل الكاميرا...";
-  if (badge) badge.textContent = "جارٍ تشغيل الكاميرا...";
+  notifyScanMessage('جارٍ تشغيل الكاميرا لالتقاط الصورة...');
 
   try {
-    const ZX = await ensureZXingScript();
-
     scannerStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: "continuous" },
       audio: false
@@ -524,46 +593,22 @@ async function startScanner() {
         setTimeout(() => {
           try { track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (_) {}
         }, 700);
+        await captureAndDecodePhoto();
       } catch (_) {}
     };
 
-    if (!ZX || !ZX.BrowserMultiFormatReader || !ZX.BarcodeFormat) {
-      if (statusEl) statusEl.innerText = "الكاميرا شغالة — استخدم زر تحقق أو أدخل الرقم يدوياً";
-      if (badge) badge.textContent = "وضع التحقق اليدوي/اللقطة";
-      return;
-    }
+    notifyScanMessage('وجّه الباركود ثم اضغط على الصورة أو زر التقاط/تحقق');
 
-    scannerReader = new ZX.BrowserMultiFormatReader();
-    const hints = new Map();
-    hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [
-      ZX.BarcodeFormat.EAN_13,
-      ZX.BarcodeFormat.EAN_8,
-      ZX.BarcodeFormat.CODE_128,
-      ZX.BarcodeFormat.DATA_MATRIX,
-      ZX.BarcodeFormat.UPC_A,
-      ZX.BarcodeFormat.QR_CODE
-    ]);
-    hints.set(ZX.DecodeHintType.TRY_HARDER, false);
-    scannerReader.hints = hints;
-
-    if (statusEl) statusEl.innerText = "شغال - مرر الدواء قدام الكاميرا...";
-    if (badge) badge.textContent = "ZXing نشط";
-
-    const devices = await scannerReader.listVideoInputDevices();
-    const deviceId = devices && devices.length ? devices[devices.length - 1].deviceId : undefined;
-
-    scannerReader.decodeFromVideoDevice(deviceId, video.id, (result) => {
-      if (!scannerRunning || _scanLocked || !result) return;
-      const code = String(result.getText() || '').trim();
-      const now = Date.now();
-      if (!code || (code === lastScannedCode && now - lastScanTime < 1500)) return;
-      lastScannedCode = code;
-      lastScanTime = now;
-      onScan(code);
-    });
+    // التقاط وفحص صورة تلقائياً كل 1.2 ثانية بدون بث مستمر للقراءة
+    if (_camScanTimer) clearInterval(_camScanTimer);
+    _camScanTimer = setInterval(async () => {
+      if (!scannerRunning || _scanLocked) return;
+      const manual = document.getElementById('manualScanInput');
+      if (manual && manual.value.trim()) return;
+      await captureAndDecodePhoto();
+    }, 1200);
   } catch (e) {
-    if (statusEl) statusEl.innerText = "خطأ: " + e.message;
-    if (badge) badge.textContent = "تعذر تشغيل الكاميرا";
+    notifyScanMessage('خطأ: ' + e.message, true);
     scannerRunning = false;
   }
 }
@@ -608,4 +653,3 @@ document.addEventListener('keydown', (e) => {
 });
 
 const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbwbkDrINvLUP4UYkKYQKrSkDY4uGbFMnJCuhAnlpPnrarNYOhUafFwmULVb2frZz-5gtA/exec';
-
