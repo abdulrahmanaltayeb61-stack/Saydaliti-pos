@@ -11,11 +11,39 @@ function normKey(s){ return String(s || '').trim().toLowerCase().replace(/\s+/g,
 
 function normalizeBatches(it){
   if(!Array.isArray(it.batches)) it.batches = [];
-  if(it.batches.length === 0 && Number(it.q || 0) > 0){
-    it.batches.push({ qty: Number(it.q || 0), mfg: it.mfg || '', exp: it.exp || '' });
+  const rawQ = Number(it.q);
+  const hasExplicitQ = !Number.isNaN(rawQ);
+
+  // إذا تم تصفير الكمية صراحةً أثناء البيع (q <= 0)، نصفّر الدفعات حتى لا تُعاد الكمية القديمة
+  if (hasExplicitQ && rawQ <= 0) {
+    it.batches = it.batches.map(b => ({ ...b, qty: 0 }));
+    it.q = 0;
+    return it;
   }
+
+  if(it.batches.length === 0 && hasExplicitQ && rawQ > 0){
+    it.batches.push({ qty: rawQ, mfg: it.mfg || '', exp: it.exp || '' });
+  }
+
   it.batches.sort((a, b) => (!a.exp && !b.exp) ? 0 : !a.exp ? 1 : !b.exp ? -1 : String(a.exp).localeCompare(String(b.exp)));
-  it.q = Number(it.batches.reduce((sum, b) => sum + Number(b.qty || 0), 0).toFixed(3));
+  const batchSum = Number(it.batches.reduce((sum, b) => sum + Number(b.qty || 0), 0).toFixed(3));
+
+  // مزامنة الدفعات إذا تغيرت it.q مباشرة من شاشة البيع دون تعديل batches
+  if (hasExplicitQ && Math.abs(rawQ - batchSum) > 0.0001 && it.batches.length > 0) {
+    let remainingToAssign = rawQ;
+    it.batches = it.batches.map(b => {
+      const assign = Math.max(0, Math.min(Number(b.qty || 0), remainingToAssign));
+      remainingToAssign = Number((remainingToAssign - assign).toFixed(3));
+      return { ...b, qty: assign };
+    });
+    if (remainingToAssign > 0) {
+      it.batches[0].qty = Number((Number(it.batches[0].qty || 0) + remainingToAssign).toFixed(3));
+    }
+    it.q = Number(rawQ.toFixed(3));
+  } else {
+    it.q = batchSum;
+  }
+
   const first = it.batches.find(b => Number(b.qty || 0) > 0) || it.batches[0];
   if(first){ it.mfg = first.mfg || it.mfg || ''; it.exp = first.exp || it.exp || ''; }
   return it;
@@ -52,6 +80,30 @@ let latestAlertMessage = '', cart = [], selectedCat = '', topPeriod = 'day', edi
 function fmt(n){ return Math.round(Number(n||0)).toLocaleString('en-US') + ' ج'; }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 function signatureLine(){ const sig = (settings.signature || '').trim(); return sig ? `التوقيع: ${sig}` : 'التوقيع: ______________________'; }
+
+function daysUntilExp(expStr){
+  if(!expStr) return null;
+  const now = new Date(); now.setHours(0,0,0,0);
+  const exp = new Date(expStr + 'T00:00:00');
+  if(isNaN(exp.getTime())) return null;
+  return Math.ceil((exp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function getExpiryWarnings(){
+  const expired = [], soon = [];
+  items.forEach(it => {
+    const blist = Array.isArray(it.batches) && it.batches.length ? it.batches : [{ qty: it.q, exp: it.exp }];
+    blist.forEach((b, idx) => {
+      if(Number(b.qty || 0) <= 0) return;
+      const d = daysUntilExp(b.exp);
+      if(d === null) return;
+      const tag = blist.length > 1 ? ` [دفعة ${idx+1}: ${b.qty} علبة]` : '';
+      if(d < 0) expired.push(`${it.n}${tag} (منتهي صلاحية: ${b.exp})`);
+      else if(d <= 30) soon.push(`${it.n}${tag} (ينتهي خلال ${d} يوم)`);
+    });
+  });
+  return { expired, soon };
+}
 
 // الأصناف المنتهية كمية (رصيدها <= 0)
 function getOutOfStockItems(){
@@ -302,39 +354,42 @@ function sendAlertsToPhone(){
 function checkExpiryAlerts(manual){
   const outStock = getOutOfStockItems();
   const lowStock = getLowStockItems();
-  if(!outStock.length && !lowStock.length && !manual) return;
+  const { expired, soon } = getExpiryWarnings();
+  if(!outStock.length && !lowStock.length && !expired.length && !soon.length && !manual) return;
   const td = todayISO();
   if(!manual && lastExpiryAlertDate === td) return;
   const parts = [];
   if(outStock.length) parts.push(`منتهية كمية (${outStock.length}): ${outStock.slice(0,4).map(i => i.n).join('، ')}`);
   if(lowStock.length) parts.push(`ناقصة (${lowStock.length}): ${lowStock.slice(0,4).map(i => `${i.n} (${i.q})`).join('، ')}`);
+  if(expired.length) parts.push(`منتهية صلاحية (${expired.length})`);
   triggerLocalNotification('تقرير التنبيهات اليومي', parts.join(' | ') || 'لا توجد نواقص حالياً');
   lastExpiryAlertDate = td;
   localStorage.setItem('ph_last_exp_alert', td);
 }
 
-// إخفاء وتعطيل حقل رابط السكربت sGasUrl في واجهة الإعدادات واعتماد الرابط الثابت تلقائياً
+// إخفاء حقل رابط السكربت sGasUrl نفسه فقط دون إخفاء باقي حقول الإعدادات
 function hideScriptUrlFieldInSettings(){
   const gasInput = document.getElementById('sGasUrl');
   if (!gasInput) return;
   gasInput.value = CLOUD_REPORT_URL;
   gasInput.readOnly = true;
   gasInput.disabled = true;
-  const row = gasInput.closest('.form-group, .field, .input-group, .row, label, div');
-  if (row && row.id !== 'set') {
-    row.style.display = 'none';
-  } else {
-    gasInput.style.display = 'none';
+  gasInput.style.display = 'none';
+
+  const lbl = document.querySelector('label[for="sGasUrl"]');
+  if (lbl) lbl.style.display = 'none';
+  if (gasInput.previousElementSibling && gasInput.previousElementSibling.tagName === 'LABEL') {
+    gasInput.previousElementSibling.style.display = 'none';
   }
 }
 
 function populateSettingsInputs(){
-  document.getElementById('sName').value = settings.name || '';
-  document.getElementById('sPhone').value = settings.phone || '';
-  document.getElementById('sAlertPhone').value = settings.alertPhone || '';
-  document.getElementById('sAddress').value = settings.address || '';
-  document.getElementById('sAya').value = settings.aya || '';
-  document.getElementById('sSignature').value = settings.signature || '';
+  if(document.getElementById('sName')) document.getElementById('sName').value = settings.name || '';
+  if(document.getElementById('sPhone')) document.getElementById('sPhone').value = settings.phone || '';
+  if(document.getElementById('sAlertPhone')) document.getElementById('sAlertPhone').value = settings.alertPhone || '';
+  if(document.getElementById('sAddress')) document.getElementById('sAddress').value = settings.address || '';
+  if(document.getElementById('sAya')) document.getElementById('sAya').value = settings.aya || '';
+  if(document.getElementById('sSignature')) document.getElementById('sSignature').value = settings.signature || '';
   settings.gasUrl = CLOUD_REPORT_URL;
   hideScriptUrlFieldInSettings();
 }
@@ -378,43 +433,89 @@ function setTopPeriod(p, btn){
   renderTopSales();
 }
 
-// قسم الأكثر طلباً: يعتمد على الأصناف المنتهية كمية والناقصة بدون الاعتماد على حجم المبيعات
+// 1. الأكثر مبيعاً: يعرض المبيعات الفعلية حسب التبويب (اليوم / الأسبوع / الشهر) بشكل مختلف لكل تبويب
 function renderTopSales(){
-  const outItems = getOutOfStockItems().map(i => ({ name: i.n, status: 'منتهي كمية (0)', priority: 2 }));
-  const lowItems = getLowStockItems().map(i => ({ name: i.n, status: `ناقص (${i.q})`, priority: 1 }));
-  const rows = [...outItems, ...lowItems].sort((a,b) => b.priority - a.priority).slice(0, 5);
   const el = document.getElementById('topList');
   if(!el) return;
+  const td = todayISO();
+  let filteredSales = [];
+
+  if (topPeriod === 'day') {
+    filteredSales = sales.filter(s => String(s.date || '').slice(0, 10) === td);
+  } else {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const daysBack = topPeriod === 'week' ? 6 : 29;
+    const minDateObj = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000);
+    const minDate = minDateObj.toISOString().slice(0, 10);
+    filteredSales = sales.filter(s => String(s.date || '').slice(0, 10) >= minDate);
+  }
+
+  const cnt = {};
+  filteredSales.forEach(s => {
+    (s.items || []).forEach(it => {
+      const name = String(it.n || '').trim();
+      if (!name) return;
+      cnt[name] = (cnt[name] || 0) + Number(it.qtyBoxes || it.qty || 1);
+    });
+  });
+
+  const rows = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const periodLabel = topPeriod === 'day' ? 'اليوم' : topPeriod === 'week' ? 'هذا الأسبوع' : 'هذا الشهر';
   el.innerHTML = rows.length
-    ? rows.map(e => `<div style="padding:4px 0">• <b>${e.name}</b> — <span style="color:${e.priority === 2 ? '#dc2626' : '#b45309'};font-weight:700">${e.status}</span></div>`).join('')
-    : 'لا توجد أصناف منتهية كمية أو ناقصة حالياً';
+    ? rows.map(e => `<div style="padding:4px 0">• <b>${e[0]}</b> — ${Number(e[1]).toFixed(1).replace(/\.0$/,'')} علبة</div>`).join('')
+    : `لا توجد مبيعات في ${periodLabel}`;
 }
 
+// 2. الأكثر طلباً في السوق: يعرض الطلبات غير المتوفرة (unmetRequests) فقط
 function renderMarketDemand(){
   const el = document.getElementById('marketDemandList');
   if(!el) return;
-  const outItems = getOutOfStockItems();
-  const lowItems = getLowStockItems();
-  const combined = [
-    ...outItems.map(it => ({ name: it.n, serial: it.serial || '', qNow: 0, state: 'منتهي كمية (أولوية شراء)', isOut: true })),
-    ...lowItems.map(it => ({ name: it.n, serial: it.serial || '', qNow: Number(it.q || 0), state: `ناقص: ${Number(it.q || 0)} علبة`, isOut: false }))
-  ].slice(0, 6);
 
-  el.innerHTML = combined.length
-    ? combined.map((r, i) => `
+  const stats = {};
+  unmetRequests.forEach(u => {
+    const rawName = String(u.name || '').trim();
+    const k = normKey(rawName);
+    if(!k) return;
+    if(!stats[k]){
+      const c = findCatalogMatch(rawName) || findCatalogMatch(u.serial);
+      stats[k] = {
+        name: rawName,
+        serial: String(u.serial || (c ? c.serial : '') || '').trim(),
+        unmetCount: 0,
+        requestsTimes: 0
+      };
+    } else if (u.serial && !stats[k].serial) {
+      stats[k].serial = String(u.serial).trim();
+    }
+    stats[k].unmetCount += Number(u.qty || 1);
+    stats[k].requestsTimes += 1;
+  });
+
+  const ranked = Object.values(stats)
+    .sort((a, b) => (b.unmetCount - a.unmetCount) || (b.requestsTimes - a.requestsTimes))
+    .slice(0, 6);
+
+  el.innerHTML = ranked.length
+    ? ranked.map((r, i) => `
         <div class="item">
-          <div><b>${i+1}. ${r.name}</b> ${r.serial ? `<span class="cat">[${r.serial}]</span>` : ''}</div>
-          <div style="text-align:left">${r.isOut ? `<span class="low">${r.state}</span>` : `<span style="color:#b45309;font-weight:700">${r.state}</span>`}</div>
+          <div>
+            <b>${i+1}. ${r.name}</b> ${r.serial ? `<span class="cat">[${r.serial}]</span>` : ''}
+            <br><small style="color:#475569">عدد مرات الطلب: ${r.requestsTimes}</small>
+          </div>
+          <div style="text-align:left"><span class="low">طلب غير متوفر: ${r.unmetCount}</span></div>
         </div>
       `).join('')
-    : '<div style="color:#64748b">لا توجد أصناف منتهية كمية أو ناقصة حالياً.</div>';
+    : '<div style="color:#64748b">لا توجد طلبات غير متوفرة مسجلة حالياً.</div>';
 }
 
+// 3. لوحة المعلومات وقائمة الأدوية الناقصة والمنتهية
 function renderDash(){
   const td = todayISO(), t = sales.filter(s => s.date === td), sumT = t.reduce((a,s) => a + Number(s.total||0), 0);
   const outStock = getOutOfStockItems();
   const lowItems = getLowStockItems();
-  const alertCount = outStock.length + lowItems.length;
+  const { expired, soon } = getExpiryWarnings();
+  const alertCount = outStock.length + lowItems.length + expired.length + soon.length;
   const clearanceReport = getTodayClearanceReport();
 
   document.getElementById('dToday').textContent = fmt(sumT);
@@ -430,6 +531,8 @@ function renderDash(){
   const lines = [];
   lines.push(`<div style="font-size:12px;color:#0f172a;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:6px;">📋 <b>التقرير اليومي (${td}):</b> منتهية كمية (${outStock.length}) • ناقصة (${lowItems.length}) • مُصفّاة اليوم (${clearanceReport.clearedCount}) <button type="button" onclick="openOutOfStockClearancePanel()" style="margin-right:6px;padding:3px 8px;border-radius:6px;border:none;background:#0f172a;color:#fff;font-size:11px;cursor:pointer;">عرض وتصفية المنتهية</button></div>`);
   outStock.forEach(i => lines.push(`<div class="low">⛔ منتهي كمية: ${i.n} - الرصيد 0</div>`));
+  expired.forEach(x => lines.push(`<div class="low">📅 منتهي صلاحية: ${x}</div>`));
+  soon.forEach(x => lines.push(`<div style="color:#b45309;font-weight:700">⏳ قارب الانتهاء: ${x}</div>`));
   lowItems.forEach(i => lines.push(`<div>⚠️ ناقص: ${i.n} - المتبقي ${i.q}</div>`));
   document.getElementById('lowList').innerHTML = lines.join('');
 
@@ -437,7 +540,7 @@ function renderDash(){
   renderMarketDemand();
 }
 
-// --- جزء الماسح (محفوظ كما هو بدون تغيير في آلية عمله) ---
+// --- جزء الماسح ---
 let activeScanTarget = null;
 let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false, _isDecodingFrame = false;
 
