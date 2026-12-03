@@ -1,4 +1,4 @@
-const CACHE_NAME = 'saydaliti-pos-v30';
+const CACHE_NAME = 'saydaliti-pos-v31';
 const  ASSETS = [
   './' ,
   './index.html' ,
