@@ -40,7 +40,10 @@ let bankTx = safeLoad('ph_bank', []); if(!Array.isArray(bankTx)) bankTx = [];
 let compDebts = safeLoad('ph_comp_debts', []); if(!Array.isArray(compDebts)) compDebts = [];
 let unmetRequests = safeLoad('ph_unmet', []); if(!Array.isArray(unmetRequests)) unmetRequests = [];
 let clearanceLogs = safeLoad('ph_clearance_logs', []); if(!Array.isArray(clearanceLogs)) clearanceLogs = [];
-let settings = safeLoad('ph_set', { name:"صيدليتي", phone:"", alertPhone:"", address:"", aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾", signature:"", gasUrl:"" });
+const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbwbkDrINvLUP4UYkKYQKrSkDY4uGbFMnJCuhAnlpPnrarNYOhUafFwmULVb2frZz-5gtA/exec';
+let settings = safeLoad('ph_set', { name:"صيدليتي", phone:"", alertPhone:"", address:"", aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾", signature:"", gasUrl: CLOUD_REPORT_URL });
+settings.gasUrl = CLOUD_REPORT_URL;
+
 let lastAutoBackupDate = localStorage.getItem('ph_last_pdf_date') || '';
 let lastDriveSyncDate = localStorage.getItem('ph_last_drive_date') || '';
 let lastExpiryAlertDate = localStorage.getItem('ph_last_exp_alert') || '';
@@ -76,7 +79,6 @@ function getTodayClearanceReport(){
   };
 }
 
-// ربط بيانات التنبيهات والتصفية ضمن حمولات النسخة اليومية / التقرير اليومي
 function attachAlertsToDailyReportPayload(payload){
   const base = (payload && typeof payload === 'object') ? payload : {};
   const report = getTodayClearanceReport();
@@ -103,6 +105,7 @@ function save(skipCloud = false){
     window.clearanceLogs = clearanceLogs;
     window.getTodayClearanceReport = getTodayClearanceReport;
     window.attachAlertsToDailyReportPayload = attachAlertsToDailyReportPayload;
+    settings.gasUrl = CLOUD_REPORT_URL;
     localStorage.setItem('ph_items', JSON.stringify(items));
     localStorage.setItem('ph_catalog', JSON.stringify(catalog));
     localStorage.setItem('ph_sales', JSON.stringify(sales));
@@ -270,7 +273,6 @@ function openOutOfStockClearancePanel(){
 
 window.openOutOfStockClearancePanel = openOutOfStockClearancePanel;
 
-// ربط الضغط على أيقونة/زر التنبيهات لفتح نافذة الأصناف المنتهية كمية وتصفيتها
 document.addEventListener('click', (e) => {
   const trigger = e.target.closest('#alertBox, #alertBellBtn, #alertsBtn, [data-action="alerts"], [onclick*="checkExpiryAlerts"], [onclick*="sendAlertsToPhone"]');
   if (!trigger) return;
@@ -311,6 +313,21 @@ function checkExpiryAlerts(manual){
   localStorage.setItem('ph_last_exp_alert', td);
 }
 
+// إخفاء وتعطيل حقل رابط السكربت sGasUrl في واجهة الإعدادات واعتماد الرابط الثابت تلقائياً
+function hideScriptUrlFieldInSettings(){
+  const gasInput = document.getElementById('sGasUrl');
+  if (!gasInput) return;
+  gasInput.value = CLOUD_REPORT_URL;
+  gasInput.readOnly = true;
+  gasInput.disabled = true;
+  const row = gasInput.closest('.form-group, .field, .input-group, .row, label, div');
+  if (row && row.id !== 'set') {
+    row.style.display = 'none';
+  } else {
+    gasInput.style.display = 'none';
+  }
+}
+
 function populateSettingsInputs(){
   document.getElementById('sName').value = settings.name || '';
   document.getElementById('sPhone').value = settings.phone || '';
@@ -318,8 +335,11 @@ function populateSettingsInputs(){
   document.getElementById('sAddress').value = settings.address || '';
   document.getElementById('sAya').value = settings.aya || '';
   document.getElementById('sSignature').value = settings.signature || '';
-  if(document.getElementById('sGasUrl')) document.getElementById('sGasUrl').value = settings.gasUrl || '';
+  settings.gasUrl = CLOUD_REPORT_URL;
+  hideScriptUrlFieldInSettings();
 }
+
+document.addEventListener('DOMContentLoaded', hideScriptUrlFieldInSettings);
 
 function show(id, btn){
   document.querySelectorAll('.page-section').forEach(d => d.classList.add('hidden'));
@@ -890,5 +910,3 @@ document.addEventListener('keydown', (e) => {
     }, 400);
   }
 });
-
-const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbwbkDrINvLUP4UYkKYQKrSkDY4uGbFMnJCuhAnlpPnrarNYOhUafFwmULVb2frZz-5gtA/exec';
