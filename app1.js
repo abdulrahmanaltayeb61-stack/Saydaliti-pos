@@ -14,7 +14,6 @@ function normalizeBatches(it){
   const rawQ = Number(it.q);
   const hasExplicitQ = !Number.isNaN(rawQ);
 
-  // إذا تم تصفير الكمية صراحةً أثناء البيع (q <= 0)، نصفّر الدفعات حتى لا تُعاد الكمية القديمة
   if (hasExplicitQ && rawQ <= 0) {
     it.batches = it.batches.map(b => ({ ...b, qty: 0 }));
     it.q = 0;
@@ -28,7 +27,6 @@ function normalizeBatches(it){
   it.batches.sort((a, b) => (!a.exp && !b.exp) ? 0 : !a.exp ? 1 : !b.exp ? -1 : String(a.exp).localeCompare(String(b.exp)));
   const batchSum = Number(it.batches.reduce((sum, b) => sum + Number(b.qty || 0), 0).toFixed(3));
 
-  // مزامنة الدفعات إذا تغيرت it.q مباشرة من شاشة البيع دون تعديل batches
   if (hasExplicitQ && Math.abs(rawQ - batchSum) > 0.0001 && it.batches.length > 0) {
     let remainingToAssign = rawQ;
     it.batches = it.batches.map(b => {
@@ -89,43 +87,90 @@ function daysUntilExp(expStr){
   return Math.ceil((exp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
 }
 
+// 1. فحص تواريخ الصلاحية فقط (مستقل تماماً عن الكمية)
 function getExpiryWarnings(){
-  const expired = [], soon = [];
+  const expired = [], soon = [], expiredItems = [];
   items.forEach(it => {
     const blist = Array.isArray(it.batches) && it.batches.length ? it.batches : [{ qty: it.q, exp: it.exp }];
+    let itemHasExpiredBatch = false;
     blist.forEach((b, idx) => {
-      if(Number(b.qty || 0) <= 0) return;
       const d = daysUntilExp(b.exp);
       if(d === null) return;
-      const tag = blist.length > 1 ? ` [دفعة ${idx+1}: ${b.qty} علبة]` : '';
-      if(d < 0) expired.push(`${it.n}${tag} (منتهي صلاحية: ${b.exp})`);
-      else if(d <= 30) soon.push(`${it.n}${tag} (ينتهي خلال ${d} يوم)`);
+      const tag = blist.length > 1 ? ` [دفعة ${idx+1}: ${Number(b.qty || 0)} علبة]` : '';
+      if(d < 0) {
+        itemHasExpiredBatch = true;
+        expired.push(`${it.n}${tag} (انتهاء الصلاحية: ${b.exp} | المتبقي: ${Number(it.q || 0)})`);
+      } else if(Number(b.qty || 0) > 0 && d <= 30) {
+        soon.push(`${it.n}${tag} (ينتهي خلال ${d} يوم)`);
+      }
     });
+    if (itemHasExpiredBatch) {
+      expiredItems.push(it);
+    }
   });
-  return { expired, soon };
+  return { expired, soon, expiredItems };
 }
 
-// الأصناف المنتهية كمية (رصيدها <= 0)
+// 2. الأصناف المنتهية كمية فقط (الرصيد <= 0)
 function getOutOfStockItems(){
   return items.filter(it => Number(it.q || 0) <= 0);
 }
 
-// الأصناف الناقصة (لها رصيد أكبر من 0 وأقل من أو يساوي 5)
+// 3. الأصناف الناقصة كمية فقط (0 < الرصيد <= 5)
 function getLowStockItems(){
   return items.filter(it => Number(it.q || 0) > 0 && Number(it.q || 0) <= 5);
+}
+
+// جميع العناصر القابلة للتصفية (منتهية صلاحية أو منتهية كمية)
+function getClearableExpiredAndOutItems(){
+  const { expiredItems } = getExpiryWarnings();
+  const outQtyItems = getOutOfStockItems();
+  const map = new Map();
+
+  expiredItems.forEach(it => {
+    const k = normKey(it.n);
+    if (!k) return;
+    map.set(k, {
+      item: it,
+      reasonLabel: `منتهي صلاحية (${it.exp || '-'}) — المتبقي: ${Number(it.q || 0)}`,
+      type: 'expired_date'
+    });
+  });
+
+  outQtyItems.forEach(it => {
+    const k = normKey(it.n);
+    if (!k) return;
+    if (map.has(k)) {
+      const prev = map.get(k);
+      prev.reasonLabel = `منتهي صلاحية (${it.exp || '-'}) ومنتهي كمية (0)`;
+      prev.type = 'both';
+    } else {
+      map.set(k, {
+        item: it,
+        reasonLabel: 'منتهي كمية (الرصيد: 0)',
+        type: 'out_qty'
+      });
+    }
+  });
+
+  return Array.from(map.values());
 }
 
 function getTodayClearanceReport(){
   const td = todayISO();
   const todayClearances = clearanceLogs.filter(c => c.date === td);
-  const outStock = getOutOfStockItems().map(i => i.n);
-  const lowStock = getLowStockItems().map(i => `${i.n} (${i.q})`);
+  const { expiredItems } = getExpiryWarnings();
+  const outStock = getOutOfStockItems();
+  const lowStock = getLowStockItems();
+
   return {
     date: td,
+    expiredDateCount: expiredItems.length,
+    expiredDateItems: expiredItems.map(i => `${i.n} (${i.exp || '-'})`),
     outOfStockCount: outStock.length,
-    outOfStockItems: outStock,
+    outOfStockItems: outStock.map(i => i.n),
     lowStockCount: lowStock.length,
-    lowStockItems: lowStock,
+    lowStockItems: lowStock.map(i => `${i.n} (${i.q})`),
     clearedCount: todayClearances.reduce((acc, row) => acc + (row.items ? row.items.length : 0), 0),
     clearedEntries: todayClearances
   };
@@ -137,6 +182,7 @@ function attachAlertsToDailyReportPayload(payload){
   return {
     ...base,
     dailyAlertsSummary: report,
+    expiredDateList: report.expiredDateItems,
     outOfStockList: report.outOfStockItems,
     lowStockList: report.lowStockItems,
     clearedItemsToday: report.clearedEntries
@@ -230,9 +276,9 @@ function showClearanceConfirmModal(selectedNames, onConfirm){
   };
 }
 
-// عرض قائمة الأصناف المنتهية كمية مع خيار "حدد للتصفية" وزر "تصفية"
+// عرض قائمة الأصناف المنتهية (منتهية صلاحية أو منتهية كمية) مع "حدد للتصفية" وزر "تصفية"
 function openOutOfStockClearancePanel(){
-  const outItems = getOutOfStockItems();
+  const clearableEntries = getClearableExpiredAndOutItems();
   const existing = document.getElementById('alertsClearanceDrawer');
   if (existing) existing.remove();
 
@@ -241,27 +287,30 @@ function openOutOfStockClearancePanel(){
   panel.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.5);display:flex;align-items:center;justify-content:center;z-index:99990;padding:14px;';
 
   const card = document.createElement('div');
-  card.style.cssText = 'background:#fff;border-radius:14px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,0.24);text-align:right;';
+  card.style.cssText = 'background:#fff;border-radius:14px;max-width:490px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,0.24);text-align:right;';
 
-  const listHtml = outItems.length
-    ? outItems.map((it, i) => `
-        <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer;">
-          <div>
-            <b>${i + 1}. ${it.n}</b>
-            ${it.serial ? `<span style="color:#64748b;font-size:12px;">[${it.serial}]</span>` : ''}
-            <div style="color:#dc2626;font-size:12px;font-weight:700;">منتهي كمية (الرصيد: 0)</div>
-          </div>
-          <span style="display:inline-flex;align-items:center;gap:6px;background:#fef2f2;border:1px solid #fecaca;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:700;color:#991b1b;">
-            <input type="checkbox" class="clearance-item-chk" value="${encodeURIComponent(it.n)}" style="width:16px;height:16px;cursor:pointer;">
-            <span>حدد للتصفية</span>
-          </span>
-        </label>
-      `).join('')
-    : `<div style="padding:24px;text-align:center;color:#64748b;">لا توجد أصناف منتهية كمية حالياً.</div>`;
+  const listHtml = clearableEntries.length
+    ? clearableEntries.map((entry, i) => {
+        const it = entry.item;
+        return `
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e2e8f0;cursor:pointer;">
+            <div>
+              <b>${i + 1}. ${it.n}</b>
+              ${it.serial ? `<span style="color:#64748b;font-size:12px;">[${it.serial}]</span>` : ''}
+              <div style="color:#dc2626;font-size:12px;font-weight:700;">${entry.reasonLabel}</div>
+            </div>
+            <span style="display:inline-flex;align-items:center;gap:6px;background:#fef2f2;border:1px solid #fecaca;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:700;color:#991b1b;">
+              <input type="checkbox" class="clearance-item-chk" value="${encodeURIComponent(it.n)}" style="width:16px;height:16px;cursor:pointer;">
+              <span>حدد للتصفية</span>
+            </span>
+          </label>
+        `;
+      }).join('')
+    : `<div style="padding:24px;text-align:center;color:#64748b;">لا توجد أصناف منتهية صلاحية أو منتهية كمية حالياً.</div>`;
 
   card.innerHTML = `
     <div style="padding:14px 16px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:space-between;">
-      <b>🔔 الأصناف المنتهية كمية (${outItems.length})</b>
+      <b>🔔 تصفية الأصناف المنتهية (${clearableEntries.length})</b>
       <button type="button" id="closeClearancePanelBtn" style="background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button>
     </div>
     <div style="padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">
@@ -270,7 +319,7 @@ function openOutOfStockClearancePanel(){
     <div style="overflow:auto;flex:1;">${listHtml}</div>
     <div style="padding:12px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:space-between;align-items:center;">
       <button type="button" id="closeClearancePanelBtn2" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>
-      <button type="button" id="runClearanceActionBtn" ${outItems.length ? '' : 'disabled'} style="padding:9px 18px;border-radius:8px;border:none;background:${outItems.length ? '#0f766e' : '#94a3b8'};color:#fff;font-weight:700;cursor:${outItems.length ? 'pointer' : 'not-allowed'};">تصفية</button>
+      <button type="button" id="runClearanceActionBtn" ${clearableEntries.length ? '' : 'disabled'} style="padding:9px 18px;border-radius:8px;border:none;background:${clearableEntries.length ? '#0f766e' : '#94a3b8'};color:#fff;font-weight:700;cursor:${clearableEntries.length ? 'pointer' : 'not-allowed'};">تصفية</button>
     </div>
   `;
 
@@ -302,11 +351,12 @@ function openOutOfStockClearancePanel(){
           id: 'clr_' + Date.now(),
           date: todayISO(),
           time: new Date().toTimeString().slice(0, 8),
-          reason: 'تصفية أصناف منتهية كمية',
+          reason: 'تصفية أصناف منتهية (صلاحية / كمية)',
           items: removedItems.map(r => ({
             name: r.n,
             serial: r.serial || '',
             category: r.c || '',
+            exp: r.exp || '',
             qtyAtClearance: Number(r.q || 0)
           }))
         });
@@ -335,7 +385,7 @@ document.addEventListener('click', (e) => {
 
 function triggerLocalNotification(title, body){
   const report = getTodayClearanceReport();
-  const dailyPart = `تقرير اليوم (${report.date}): منتهية كمية (${report.outOfStockCount})، ناقصة (${report.lowStockCount})، مُصفّاة اليوم (${report.clearedCount})`;
+  const dailyPart = `تقرير اليوم (${report.date}): منتهية صلاحية (${report.expiredDateCount})، منتهية كمية (${report.outOfStockCount})، ناقصة (${report.lowStockCount})، مُصفّاة اليوم (${report.clearedCount})`;
   latestAlertMessage = `${title}\n${body}\n${dailyPart}`;
   const banner = document.getElementById('alertBox'), txt = document.getElementById('alertText');
   if(banner && txt){ txt.innerHTML = `<b>${title}</b> — ${body} <span style="display:block;font-size:12px;color:#334155;margin-top:3px;">${dailyPart}</span>`; banner.classList.remove('hidden'); }
@@ -345,7 +395,7 @@ function triggerLocalNotification(title, body){
 function sendAlertsToPhone(){
   const rawPhone = (settings.alertPhone || settings.phone || '').replace(/[^\d]/g, '');
   const report = getTodayClearanceReport();
-  const fallbackMsg = `تقرير التنبيهات اليومي (${report.date}): منتهية كمية (${report.outOfStockCount})، ناقصة (${report.lowStockCount})`;
+  const fallbackMsg = `تقرير التنبيهات اليومي (${report.date}): منتهية صلاحية (${report.expiredDateCount})، منتهية كمية (${report.outOfStockCount})، ناقصة (${report.lowStockCount})`;
   const msg = latestAlertMessage || fallbackMsg;
   if(!rawPhone) return alert('أضف رقم الهاتف لتلقي التنبيهات في الإعدادات أولاً.');
   window.open(`https://wa.me/${rawPhone}?text=${encodeURIComponent(msg)}`, '_blank');
@@ -359,15 +409,14 @@ function checkExpiryAlerts(manual){
   const td = todayISO();
   if(!manual && lastExpiryAlertDate === td) return;
   const parts = [];
-  if(outStock.length) parts.push(`منتهية كمية (${outStock.length}): ${outStock.slice(0,4).map(i => i.n).join('، ')}`);
-  if(lowStock.length) parts.push(`ناقصة (${lowStock.length}): ${lowStock.slice(0,4).map(i => `${i.n} (${i.q})`).join('، ')}`);
-  if(expired.length) parts.push(`منتهية صلاحية (${expired.length})`);
+  if(expired.length) parts.push(`منتهية صلاحية (${expired.length}): ${expired.slice(0,3).join('، ')}`);
+  if(outStock.length) parts.push(`منتهية كمية (${outStock.length}): ${outStock.slice(0,3).map(i => i.n).join('، ')}`);
+  if(lowStock.length) parts.push(`ناقصة (${lowStock.length}): ${lowStock.slice(0,3).map(i => `${i.n} (${i.q})`).join('، ')}`);
   triggerLocalNotification('تقرير التنبيهات اليومي', parts.join(' | ') || 'لا توجد نواقص حالياً');
   lastExpiryAlertDate = td;
   localStorage.setItem('ph_last_exp_alert', td);
 }
 
-// إخفاء حقل رابط السكربت sGasUrl نفسه فقط دون إخفاء باقي حقول الإعدادات
 function hideScriptUrlFieldInSettings(){
   const gasInput = document.getElementById('sGasUrl');
   if (!gasInput) return;
@@ -433,7 +482,6 @@ function setTopPeriod(p, btn){
   renderTopSales();
 }
 
-// 1. الأكثر مبيعاً: يعرض المبيعات الفعلية حسب التبويب (اليوم / الأسبوع / الشهر) بشكل مختلف لكل تبويب
 function renderTopSales(){
   const el = document.getElementById('topList');
   if(!el) return;
@@ -467,7 +515,6 @@ function renderTopSales(){
     : `لا توجد مبيعات في ${periodLabel}`;
 }
 
-// 2. الأكثر طلباً في السوق: يعرض الطلبات غير المتوفرة (unmetRequests) فقط
 function renderMarketDemand(){
   const el = document.getElementById('marketDemandList');
   if(!el) return;
@@ -509,13 +556,13 @@ function renderMarketDemand(){
     : '<div style="color:#64748b">لا توجد طلبات غير متوفرة مسجلة حالياً.</div>';
 }
 
-// 3. لوحة المعلومات وقائمة الأدوية الناقصة والمنتهية
 function renderDash(){
   const td = todayISO(), t = sales.filter(s => s.date === td), sumT = t.reduce((a,s) => a + Number(s.total||0), 0);
   const outStock = getOutOfStockItems();
   const lowItems = getLowStockItems();
   const { expired, soon } = getExpiryWarnings();
-  const alertCount = outStock.length + lowItems.length + expired.length + soon.length;
+  const clearableCount = getClearableExpiredAndOutItems().length;
+  const alertCount = clearableCount + lowItems.length + soon.length;
   const clearanceReport = getTodayClearanceReport();
 
   document.getElementById('dToday').textContent = fmt(sumT);
@@ -529,9 +576,9 @@ function renderDash(){
   document.getElementById('phAya').textContent = settings.aya || '﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾';
 
   const lines = [];
-  lines.push(`<div style="font-size:12px;color:#0f172a;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:6px;">📋 <b>التقرير اليومي (${td}):</b> منتهية كمية (${outStock.length}) • ناقصة (${lowItems.length}) • مُصفّاة اليوم (${clearanceReport.clearedCount}) <button type="button" onclick="openOutOfStockClearancePanel()" style="margin-right:6px;padding:3px 8px;border-radius:6px;border:none;background:#0f172a;color:#fff;font-size:11px;cursor:pointer;">عرض وتصفية المنتهية</button></div>`);
-  outStock.forEach(i => lines.push(`<div class="low">⛔ منتهي كمية: ${i.n} - الرصيد 0</div>`));
+  lines.push(`<div style="font-size:12px;color:#0f172a;background:#f1f5f9;padding:6px 8px;border-radius:8px;margin-bottom:6px;">📋 <b>التقرير اليومي (${td}):</b> منتهية صلاحية (${clearanceReport.expiredDateCount}) • منتهية كمية (${outStock.length}) • ناقصة (${lowItems.length}) • مُصفّاة اليوم (${clearanceReport.clearedCount}) <button type="button" onclick="openOutOfStockClearancePanel()" style="margin-right:6px;padding:3px 8px;border-radius:6px;border:none;background:#0f172a;color:#fff;font-size:11px;cursor:pointer;">عرض وتصفية المنتهية (${clearableCount})</button></div>`);
   expired.forEach(x => lines.push(`<div class="low">📅 منتهي صلاحية: ${x}</div>`));
+  outStock.forEach(i => lines.push(`<div class="low">⛔ منتهي كمية: ${i.n} - المتبقي 0</div>`));
   soon.forEach(x => lines.push(`<div style="color:#b45309;font-weight:700">⏳ قارب الانتهاء: ${x}</div>`));
   lowItems.forEach(i => lines.push(`<div>⚠️ ناقص: ${i.n} - المتبقي ${i.q}</div>`));
   document.getElementById('lowList').innerHTML = lines.join('');
