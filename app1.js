@@ -86,7 +86,7 @@ window.findCatalogMatch = findCatalogMatch;
 window.findItemMatch = findItemMatch;
 
 let activeScanTarget = null;
-let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false;
+let _camStream = null, _camScanTimer = null, _camTarget = 'sale', _zxingInst = null, _scanLocked = false, _isDecodingFrame = false;
 
 function detectScanModeFromTarget(target) {
   if (target === 'add' || target === 'unmet' || target === 'sale') {
@@ -107,6 +107,46 @@ function detectScanModeFromTarget(target) {
   return _camTarget || 'sale';
 }
 
+function openScannerModalUI() {
+  const modal = document.getElementById('scannerModal');
+  if (modal) {
+    modal.classList.add('open');
+    modal.classList.add('show');
+    modal.classList.add('active');
+    modal.classList.remove('hidden');
+    modal.style.display = 'block';
+  }
+}
+
+function closeScannerModalUI() {
+  const modal = document.getElementById('scannerModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.classList.remove('show');
+    modal.classList.remove('active');
+    modal.style.display = 'none';
+  }
+}
+
+function scrollToRelevantData(mode) {
+  setTimeout(() => {
+    let targetEl = null;
+    if (mode === 'add') {
+      targetEl = document.getElementById('nSerial') || document.getElementById('nName') || document.getElementById('add');
+    } else if (mode === 'unmet') {
+      targetEl = document.getElementById('uSerial') || document.getElementById('uDrugName');
+    } else {
+      targetEl = document.getElementById('scannedDrugInfo') || document.getElementById('scanResultDetails') || document.getElementById('search');
+    }
+    if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (targetEl && typeof targetEl.focus === 'function' && (targetEl.tagName === 'INPUT' || targetEl.tagName === 'SELECT')) {
+      try { targetEl.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }, 120);
+}
+
 function triggerScanner(target) {
   activeScanTarget = target || null;
   if (typeof target === 'string' && target !== 'add' && target !== 'sale' && target !== 'unmet') {
@@ -114,9 +154,8 @@ function triggerScanner(target) {
   }
   _camTarget = detectScanModeFromTarget(target);
 
-  const modal = document.getElementById('scannerModal');
+  openScannerModalUI();
   const badge = document.getElementById('scannerEngineBadge');
-  if (modal) modal.classList.add('open');
   if (badge) badge.textContent = 'جاري تشغيل الاسكنر...';
 
   if (typeof startScanner === 'function') {
@@ -350,6 +389,7 @@ let scannerTorchOn = false;
 
 function stopScanner() {
   scannerRunning = false;
+  _isDecodingFrame = false;
   if (_camScanTimer) {
     clearInterval(_camScanTimer);
     _camScanTimer = null;
@@ -376,8 +416,7 @@ function stopScanner() {
 window.closeScanner = function () {
   _scanLocked = false;
   stopScanner();
-  const modal = document.getElementById('scannerModal');
-  if (modal) modal.classList.remove('open');
+  closeScannerModalUI();
 };
 
 function notifyScanMessage(msg, isError = false) {
@@ -430,10 +469,13 @@ function applyCodeToSystem(rawCode) {
 
   playBeepSound();
 
+  const manual = document.getElementById('manualScanInput');
+  if (manual) manual.value = code;
+
   const hitItem = typeof findItemMatch === 'function' ? findItemMatch(code) : null;
   const hitCat = typeof findCatalogMatch === 'function' ? findCatalogMatch(code) : null;
 
-  // 1. إضافة دواء: ينزل الرقم في خانة رقم الشركة مباشرة ولا يُشترط وجوده مسبقاً
+  // 1. إضافة دواء: ينزل الرقم في خانة رقم الشركة، يقفل الكاميرا، وينزل للبيانات تحت
   if (_camTarget === 'add') {
     populateDrugDetailsForAdd(code, hitItem, hitCat);
     if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget && activeScanTarget.id !== 'nSerial') {
@@ -443,8 +485,8 @@ function applyCodeToSystem(rawCode) {
     }
     notifyScanMessage(`تم وضع رقم الشركة: ${code}`);
     stopScanner();
-    const modal = document.getElementById('scannerModal');
-    if (modal) modal.classList.remove('open');
+    closeScannerModalUI();
+    scrollToRelevantData('add');
     setTimeout(() => { _scanLocked = false; }, 350);
     return;
   }
@@ -457,31 +499,36 @@ function applyCodeToSystem(rawCode) {
     if (hitItem && uNameEl && !uNameEl.value) uNameEl.value = hitItem.n;
     else if (hitCat && uNameEl && !uNameEl.value) uNameEl.value = hitCat.name;
     stopScanner();
-    const modal = document.getElementById('scannerModal');
-    if (modal) modal.classList.remove('open');
+    closeScannerModalUI();
+    scrollToRelevantData('unmet');
     setTimeout(() => { _scanLocked = false; }, 350);
     return;
   }
 
-  // 3. عملية البيع / التحقق من المخزون
+  // 3. عملية البيع: يقفل الكاميرا وينزل للبيانات تحت
   if (typeof activeScanTarget !== 'undefined' && activeScanTarget && 'value' in activeScanTarget) {
     activeScanTarget.value = code;
     activeScanTarget.dispatchEvent(new Event('input', { bubbles: true }));
     activeScanTarget.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  stopScanner();
+  closeScannerModalUI();
+
   if (!hitItem) {
     notifyScanMessage(`غير متوفر هذا الصنف (${code})`, true);
+    scrollToRelevantData('sale');
     alert(`غير متوفر هذا الصنف (${code})`);
-    setTimeout(() => { _scanLocked = false; }, 600);
+    setTimeout(() => { _scanLocked = false; }, 500);
     return;
   }
 
   const qtyNow = Number(hitItem.q || 0);
   if (qtyNow <= 0) {
     notifyScanMessage(`نفذ من المخزون: ${hitItem.n}`, true);
+    scrollToRelevantData('sale');
     alert(`نفذ من المخزون: ${hitItem.n}`);
-    setTimeout(() => { _scanLocked = false; }, 600);
+    setTimeout(() => { _scanLocked = false; }, 500);
     return;
   }
 
@@ -512,9 +559,7 @@ function applyCodeToSystem(rawCode) {
   }
 
   notifyScanMessage(`تم: ${hitItem.n} (${qtyNow} متوفر)`);
-  stopScanner();
-  const modal = document.getElementById('scannerModal');
-  if (modal) modal.classList.remove('open');
+  scrollToRelevantData('sale');
   setTimeout(() => { _scanLocked = false; }, 350);
 }
 
@@ -527,10 +572,13 @@ window.applyScannedCode = function (rawCode) {
   applyCodeToSystem(rawCode);
 };
 
-async function captureAndDecodePhoto() {
+// التقاط صورة ثابتة من الكاميرا وقراءة الباركود تلقائياً عبر ZXing
+async function captureAndDecodePhoto(isAuto = false) {
+  if (_scanLocked || _isDecodingFrame) return;
+
   const manual = document.getElementById('manualScanInput');
   const typedCode = manual ? String(manual.value || '').trim() : '';
-  if (typedCode) {
+  if (!isAuto && typedCode) {
     _scanLocked = false;
     onScan(typedCode);
     return;
@@ -538,60 +586,81 @@ async function captureAndDecodePhoto() {
 
   const vid = document.getElementById('scanVideo') || document.getElementById('camVideo');
   if (!vid || vid.readyState < 2 || !vid.videoWidth || !vid.videoHeight) {
-    notifyScanMessage('انتظر ظهور صورة الكاميرا أو اكتب الرقم يدوياً', true);
+    if (!isAuto) notifyScanMessage('انتظر ظهور صورة الكاميرا أو اكتب الرقم يدوياً', true);
     return;
   }
 
-  const vw = vid.videoWidth;
-  const vh = vid.videoHeight;
-  const cropW = Math.round(vw * 0.85);
-  const cropH = Math.round(vh * 0.45);
-  const cropX = Math.round((vw - cropW) / 2);
-  const cropY = Math.round((vh - cropH) / 2);
-
-  const photoCanvas = document.getElementById('scanPhotoCanvas') || document.createElement('canvas');
-  photoCanvas.width = cropW;
-  photoCanvas.height = cropH;
-  const ctx = photoCanvas.getContext('2d');
-  ctx.drawImage(vid, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-
-  const previewImg = document.getElementById('scanCapturedPreview');
-  if (previewImg) {
-    previewImg.src = photoCanvas.toDataURL('image/png');
-    previewImg.style.display = 'block';
-  }
-
+  _isDecodingFrame = true;
   try {
     const ZX = await ensureZXingScript();
     if (!ZX || typeof ZX.BrowserMultiFormatReader !== 'function') {
-      notifyScanMessage('تعذر تحميل مكتبة المسح، أدخل الرقم يدوياً', true);
+      if (!isAuto) notifyScanMessage('تعذر تحميل مكتبة المسح، أدخل الرقم يدوياً', true);
       return;
     }
 
+    const vw = vid.videoWidth;
+    const vh = vid.videoHeight;
+
+    // فحص لقطة كاملة أولاً لالتقاط الباركود تلقائياً أينما ظهر في الصورة
+    const photoCanvas = document.getElementById('scanPhotoCanvas') || document.createElement('canvas');
+    photoCanvas.width = vw;
+    photoCanvas.height = vh;
+    const ctx = photoCanvas.getContext('2d');
+    ctx.drawImage(vid, 0, 0, vw, vh);
+
+    const previewImg = document.getElementById('scanCapturedPreview');
+    if (previewImg && !isAuto) {
+      previewImg.src = photoCanvas.toDataURL('image/jpeg', 0.85);
+      previewImg.style.display = 'block';
+    }
+
     const reader = new ZX.BrowserMultiFormatReader();
-    const res = await reader.decodeFromImageUrl(photoCanvas.toDataURL('image/png'));
+    const res = await reader.decodeFromImageUrl(photoCanvas.toDataURL('image/jpeg', 0.85));
     if (res && res.getText) {
       const code = String(res.getText()).trim();
-      if (manual) manual.value = code;
-      _scanLocked = false;
-      onScan(code);
-    } else {
+      if (code) {
+        _scanLocked = false;
+        onScan(code);
+        return;
+      }
+    }
+
+    if (!isAuto) {
       notifyScanMessage('لم يتم التقاط باركود واضح؛ قرّب الباركود وأعد المحاولة', true);
     }
   } catch (_) {
-    notifyScanMessage('لم يتم التقاط باركود واضح؛ جرّب التقاط صورة أخرى', true);
+    if (!isAuto) {
+      notifyScanMessage('لم يتم التقاط باركود واضح؛ جرّب التقاط صورة أخرى', true);
+    }
+  } finally {
+    _isDecodingFrame = false;
   }
 }
 
 async function verifyAndScanNow() {
-  await captureAndDecodePhoto();
+  await captureAndDecodePhoto(false);
 }
+
+// ربط تلقائي لأي زر مكتوب عليه "تأكيد" داخل نافذة الماسح إن لم يكن مربوطاً مسبقاً
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const modal = document.getElementById('scannerModal');
+  if (!modal || !modal.contains(btn)) return;
+  const txt = (btn.textContent || '').trim();
+  if (txt === 'تأكيد' && !btn.getAttribute('onclick')) {
+    e.preventDefault();
+    verifyAndScanNow();
+  }
+});
 
 async function startScanner() {
   if (scannerRunning) return;
   _scanLocked = false;
+  _isDecodingFrame = false;
   scannerRunning = true;
-  notifyScanMessage('جارٍ تشغيل الكاميرا لالتقاط الصورة...');
+  openScannerModalUI();
+  notifyScanMessage('جارٍ تشغيل الكاميرا للمسح التلقائي...');
 
   try {
     scannerStream = await navigator.mediaDevices.getUserMedia({
@@ -608,26 +677,13 @@ async function startScanner() {
     video.srcObject = scannerStream;
     await video.play();
 
-    video.onclick = async () => {
-      try {
-        const track = scannerStream.getVideoTracks()[0];
-        await track.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: 0.12 }] });
-        setTimeout(() => {
-          try { track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (_) {}
-        }, 700);
-        await captureAndDecodePhoto();
-      } catch (_) {}
-    };
-
-    notifyScanMessage('وجّه الباركود ثم اضغط على الصورة أو زر التقاط/تحقق');
+    notifyScanMessage('وجّه الباركود — يلتقط ويغلق تلقائياً فور القراءة');
 
     if (_camScanTimer) clearInterval(_camScanTimer);
-    _camScanTimer = setInterval(async () => {
+    _camScanTimer = setInterval(() => {
       if (!scannerRunning || _scanLocked) return;
-      const manual = document.getElementById('manualScanInput');
-      if (manual && manual.value.trim()) return;
-      await captureAndDecodePhoto();
-    }, 1200);
+      captureAndDecodePhoto(true);
+    }, 650);
   } catch (e) {
     notifyScanMessage('خطأ: ' + e.message, true);
     scannerRunning = false;
