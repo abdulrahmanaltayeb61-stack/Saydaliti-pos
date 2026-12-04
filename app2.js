@@ -112,8 +112,28 @@ function startEditDrug(idx){
   document.getElementById('editBox').scrollIntoView({behavior:'smooth'});
 }
 
+function removeFulfilledUnmetRequestsByNameOrSerial(name, serial){
+  const nKey = normKey(name);
+  const sKey = normKey(serial);
+  if (!nKey && !sKey) return;
+  unmetRequests = unmetRequests.filter(u => {
+    const un = normKey(u.name);
+    const us = normKey(u.serial);
+    const sameName = nKey && un && (un === nKey || un.includes(nKey) || nKey.includes(un));
+    const sameSerial = sKey && us && un === '' ? false : (sKey && us && us === sKey);
+    return !(sameName || sameSerial);
+  });
+}
+
+function cancelEditDrug(){
+  editingIdx = null;
+  const box = document.getElementById('editBox');
+  if (box) box.classList.add('hidden');
+}
+window.cancelEditDrug = cancelEditDrug;
+
 function saveEditDrug(){
-  if(editingIdx === null) return;
+  if(editingIdx === null || !items[editingIdx]) return;
   const it = items[editingIdx];
   const eNameEl = document.getElementById('editName'), eSerEl = document.getElementById('editSerial');
   const newName = (eNameEl ? eNameEl.value : it.n).trim() || it.n;
@@ -137,12 +157,16 @@ function saveEditDrug(){
   }
   normalizeBatches(it);
   saveCompanyBarcode(it.n, it.serial, it.c);
+  if (Number(it.q || 0) > 0) {
+    removeFulfilledUnmetRequestsByNameOrSerial(it.n, it.serial);
+  }
   save();
   cancelEditDrug();
   renderInv(document.getElementById('invSearch')?.value || '');
   renderSale();
+  renderUnmetList();
   renderDash();
-  alert('تم حفظ الاسم والباركود في المخزون والقاعدة ✅');
+  alert('تم حفظ الاسم والباركود والدفعة بنجاح ✅');
 }
 
 function addDrug(){
@@ -174,11 +198,16 @@ function addDrug(){
   }
 
   saveCompanyBarcode(n, serial, c);
+  const savedItem = findItemMatch(serial || n);
+  if (savedItem && Number(savedItem.q || 0) > 0) {
+    removeFulfilledUnmetRequestsByNameOrSerial(n, serial);
+  }
   save();
   ['nName','nSerial','nSell','nQty','nMfg','nExp'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   alert('تم حفظ الدواء وباركود الشركة في المخزون والقاعدة ✅');
   show('inv', document.querySelector('nav button[data-tab="inv"]'));
 }
+
 
 function delItem(i){ if(confirm('حذف ' + items[i].n + ' ؟')){ items.splice(i, 1); save(); renderInv(document.getElementById('invSearch')?.value || ''); renderDash(); } }
 function autofillSerialFromCatalog(){ const nameVal = document.getElementById('nName').value.trim(), serEl = document.getElementById('nSerial'); if(!nameVal || serEl.value.trim()) return; const hit = findCatalogMatch(nameVal); if(hit && hit.serial) serEl.value = hit.serial; }
