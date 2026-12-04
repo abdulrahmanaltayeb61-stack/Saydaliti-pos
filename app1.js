@@ -524,6 +524,12 @@ function renderMarketDemand(){
     const rawName = String(u.name || '').trim();
     const k = normKey(rawName);
     if(!k) return;
+
+    const matchedStock = findItemMatch(rawName) || findItemMatch(u.serial);
+    if (matchedStock && Number(matchedStock.q || 0) > 0) {
+      return;
+    }
+
     if(!stats[k]){
       const c = findCatalogMatch(rawName) || findCatalogMatch(u.serial);
       stats[k] = {
@@ -555,6 +561,7 @@ function renderMarketDemand(){
       `).join('')
     : '<div style="color:#64748b">لا توجد طلبات غير متوفرة مسجلة حالياً.</div>';
 }
+
 
 function renderDash(){
   const td = todayISO(), t = sales.filter(s => s.date === td), sumT = t.reduce((a,s) => a + Number(s.total||0), 0);
@@ -1187,4 +1194,29 @@ document.addEventListener('click', (e) => {
     }, 150);
   }
 });
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const editBox = document.getElementById('editBox');
+  if (!editBox || !editBox.contains(btn)) return;
 
+  const txt = (btn.textContent || '').trim();
+  if (/حفظ التعديل|حفظ الدفعة/i.test(txt) && !btn.getAttribute('onclick')) {
+    e.preventDefault();
+    if (typeof saveEditDrug === 'function') saveEditDrug();
+  } else if (txt === 'إلغاء' && !btn.getAttribute('onclick')) {
+    e.preventDefault();
+    cancelEditDrug();
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const txt = (btn.textContent || '').trim();
+  if (/مزامنة وتحديث السوق/i.test(txt)) {
+    renderMarketDemand();
+    if (typeof renderUnmetList === 'function') renderUnmetList();
+  }
+});
+        
