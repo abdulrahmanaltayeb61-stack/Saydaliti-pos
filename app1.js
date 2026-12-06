@@ -66,7 +66,7 @@ let bankTx = safeLoad('ph_bank', []); if(!Array.isArray(bankTx)) bankTx = [];
 let compDebts = safeLoad('ph_comp_debts', []); if(!Array.isArray(compDebts)) compDebts = [];
 let unmetRequests = safeLoad('ph_unmet', []); if(!Array.isArray(unmetRequests)) unmetRequests = [];
 let clearanceLogs = safeLoad('ph_clearance_logs', []); if(!Array.isArray(clearanceLogs)) clearanceLogs = [];
-const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbwbkDrINvLUP4UYkKYQKrSkDY4uGbFMnJCuhAnlpPnrarNYOhUafFwmULVb2frZz-5gtA/exec';
+const CLOUD_REPORT_URL = 'https://script.google.com/macros/s/AKfycbytm3tGR3Z6thl0hI7Q8UvBgpNr9qA24ABgZ-YYxxIvX1AkRBoWOFU2Q6AUr5gVK37a/exec';
 let settings = safeLoad('ph_set', { name:"صيدليتي", phone:"", alertPhone:"", address:"", aya:"﴿وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ﴾", signature:"", gasUrl: CLOUD_REPORT_URL });
 settings.gasUrl = CLOUD_REPORT_URL;
 
