@@ -389,80 +389,61 @@ const CLOUD_DEVICE_ID_KEY = 'ph_cloud_device_id_v1';
 const PH_USERS_KEY = 'ph_users_v1';
 const PH_SESSION_KEY = 'ph_active_user_v1';
 
+const PERMISSION_OPTIONS = [
+  { key: 'canAddStock', label: 'إضافة أدوية جديدة للمخزون' },
+  { key: 'canEditStock', label: 'تعديل الأسعار والدفعات' },
+  { key: 'canDeleteStock', label: 'حذف أصناف من المخزون' },
+  { key: 'canManageDebts', label: 'إدارة ديون الزبائن والشركات' },
+  { key: 'canViewReports', label: 'عرض الفواتير والتقارير' },
+  { key: 'canManageSettings', label: 'الوصول إلى الإعدادات والنسخ الاحتياطي' }
+];
+
+function buildDefaultPerms_(role) {
+  const isAdm = role === 'admin';
+  return {
+    canAddStock: isAdm,
+    canEditStock: isAdm,
+    canDeleteStock: isAdm,
+    canManageDebts: isAdm,
+    canViewReports: isAdm,
+    canManageSettings: isAdm
+  };
+}
+
+function normalizeUserObj_(u) {
+  const role = u && u.role === 'admin' ? 'admin' : 'cashier';
+  const base = buildDefaultPerms_(role);
+  const incoming = (u && typeof u.perms === 'object' && u.perms) ? u.perms : {};
+  PERMISSION_OPTIONS.forEach(p => {
+    if (typeof incoming[p.key] === 'boolean') {
+      base[p.key] = role === 'admin' ? true : incoming[p.key];
+    } else if (p.key === 'canAddStock' && typeof u.canAddStock === 'boolean') {
+      base.canAddStock = role === 'admin' ? true : u.canAddStock;
+    }
+  });
+  return {
+    id: String(u.id || ('usr_' + Date.now())),
+    name: String(u.name || ''),
+    pin: String(u.pin || ''),
+    role,
+    perms: base,
+    active: u.active !== false
+  };
+}
+
 const DEFAULT_PH_USERS = [
-  { id: 'usr_admin_1', name: 'المدير', pin: '1234', role: 'admin', canAddStock: true, active: true }
+  normalizeUserObj_({ id: 'usr_admin_1', name: 'المدير', pin: '1234', role: 'admin', active: true })
 ];
 
 let phUsers = safeLoad(PH_USERS_KEY, null);
 if (!Array.isArray(phUsers) || !phUsers.length) {
-  phUsers = JSON.parse(JSON.stringify(DEFAULT_PH_USERS));
+  phUsers = DEFAULT_PH_USERS.slice();
+} else {
+  phUsers = phUsers.map(normalizeUserObj_);
 }
 
 let activeUser = safeLoad(PH_SESSION_KEY, null);
-
-function getCloudDeviceId_() {
-  let id = localStorage.getItem(CLOUD_DEVICE_ID_KEY);
-  if (!id) {
-    id = 'dev_' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem(CLOUD_DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-function getSyncQueue_() {
-  const q = safeLoad(CLOUD_SYNC_QUEUE_KEY, []);
-  return Array.isArray(q) ? q : [];
-}
-
-function setSyncQueue_(q) {
-  try {
-    localStorage.setItem(CLOUD_SYNC_QUEUE_KEY, JSON.stringify(q || []));
-  } catch (_) {}
-}
-
-function enqueueCloudOperation(type, payload) {
-  if (!type) return;
-  const op = {
-    opId: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-    type: type,
-    deviceId: getCloudDeviceId_(),
-    createdAt: new Date().toISOString(),
-    payload: payload || {}
-  };
-  const queue = getSyncQueue_();
-  queue.push(op);
-  setSyncQueue_(queue);
-  flushCloudSyncQueue();
-}
-
-async function flushCloudSyncQueue() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-
-  const queue = getSyncQueue_();
-  if (!queue.length) return;
-
-  const remaining = [];
-  for (let i = 0; i < queue.length; i++) {
-    const op = queue[i];
-    try {
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'sync_op',
-          operation: op
-        })
-      });
-    } catch (_) {
-      remaining.push(op);
-      remaining.push.apply(remaining, queue.slice(i + 1));
-      break;
-    }
-  }
-  setSyncQueue_(remaining);
-}
+if (activeUser) activeUser = normalizeUserObj_(activeUser);
 
 function savePhUsers(syncCloud = true) {
   try {
@@ -481,61 +462,8 @@ function savePhUsers(syncCloud = true) {
   }
 }
 
-async function pullCloudState() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-  if (getSyncQueue_().length > 0) {
-    await flushCloudSyncQueue();
-    return;
-  }
-
-  try {
-    const res = await fetch(url + '?action=pull&_t=' + Date.now());
-    const data = await res.json();
-    if (!data || !data.ok) return;
-
-    let changed = false;
-
-    if (Array.isArray(data.users) && data.users.length > 0) {
-      phUsers = data.users;
-      savePhUsers(false);
-    }
-
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      items = data.items.map(normalizeBatches);
-      window.items = items;
-      changed = true;
-    }
-
-    if (Array.isArray(data.sales) && data.sales.length > 0) {
-      const localMap = new Map(sales.map(s => [String(s.id), s]));
-      data.sales.forEach(s => {
-        if (s && s.id && !localMap.has(String(s.id))) {
-          localMap.set(String(s.id), s);
-          changed = true;
-        }
-      });
-      if (changed) {
-        sales = Array.from(localMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-      }
-    }
-
-    if (changed) {
-      save(true);
-      if (typeof renderDash === 'function') renderDash();
-      if (typeof renderSale === 'function') renderSale();
-      if (typeof renderInv === 'function') renderInv(document.getElementById('invSearch')?.value || '');
-    }
-  } catch (_) {}
-}
-
 function setActiveSession(user) {
-  activeUser = user ? {
-    id: user.id,
-    name: user.name,
-    role: user.role === 'admin' ? 'admin' : 'cashier',
-    canAddStock: user.role === 'admin' ? true : Boolean(user.canAddStock)
-  } : null;
+  activeUser = user ? normalizeUserObj_(user) : null;
   try {
     if (activeUser) localStorage.setItem(PH_SESSION_KEY, JSON.stringify(activeUser));
     else localStorage.removeItem(PH_SESSION_KEY);
@@ -545,44 +473,50 @@ function setActiveSession(user) {
 }
 
 function isAdminUser() {
-  return activeUser && activeUser.role === 'admin';
+  return Boolean(activeUser && activeUser.role === 'admin');
 }
 
-function canUserAddStock() {
+function hasPerm(permKey) {
   if (!activeUser) return false;
   if (activeUser.role === 'admin') return true;
-  return Boolean(activeUser.canAddStock);
+  return Boolean(activeUser.perms && activeUser.perms[permKey]);
 }
 
 function applyRolePermissions() {
-  const admin = isAdminUser();
-  const allowStockAdd = canUserAddStock();
+  const canReports = hasPerm('canViewReports');
+  const canSettings = hasPerm('canManageSettings');
+  const canAdd = hasPerm('canAddStock');
+  const canEdit = hasPerm('canEditStock');
+  const canDelStock = hasPerm('canDeleteStock');
+  const canDebts = hasPerm('canManageDebts');
 
   document.querySelectorAll('nav button[data-tab]').forEach(btn => {
     const tab = btn.getAttribute('data-tab');
-    if (tab === 'rep' || tab === 'set') {
-      btn.style.display = admin ? '' : 'none';
-    } else if (tab === 'add') {
-      btn.style.display = allowStockAdd ? '' : 'none';
-    } else {
-      btn.style.display = '';
-    }
+    if (tab === 'rep') btn.style.display = canReports ? '' : 'none';
+    else if (tab === 'set') btn.style.display = canSettings ? '' : 'none';
+    else if (tab === 'add') btn.style.display = canAdd ? '' : 'none';
+    else btn.style.display = '';
   });
 
-  document.querySelectorAll('#invBody button.btn2, #invBody button.btnD').forEach(b => {
-    b.style.display = admin ? '' : 'none';
+  document.querySelectorAll('#invBody button.btn2').forEach(b => {
+    b.style.display = canEdit ? '' : 'none';
+  });
+  document.querySelectorAll('#invBody button.btnD').forEach(b => {
+    b.style.display = canDelStock ? '' : 'none';
   });
 
   const clearBtn = document.getElementById('runClearanceActionBtn');
-  if (clearBtn) clearBtn.style.display = admin ? '' : 'none';
+  if (clearBtn) clearBtn.style.display = (canEdit || canDelStock) ? '' : 'none';
+
+  document.querySelectorAll('#debtList button.btnD, #debtPersonBody button.btnD, #compDebtBody button.btn2, #compDebtBody button.btnD').forEach(b => {
+    b.style.display = canDebts ? '' : 'none';
+  });
 
   const activeSec = Array.from(document.querySelectorAll('.page-section')).find(s => !s.classList.contains('hidden'));
   if (activeSec) {
-    if ((activeSec.id === 'rep' || activeSec.id === 'set') && !admin) {
-      show('sale', document.querySelector('nav button[data-tab="sale"]'));
-    } else if (activeSec.id === 'add' && !allowStockAdd) {
-      show('sale', document.querySelector('nav button[data-tab="sale"]'));
-    }
+    if (activeSec.id === 'rep' && !canReports) show('sale', document.querySelector('nav button[data-tab="sale"]'));
+    else if (activeSec.id === 'set' && !canSettings) show('sale', document.querySelector('nav button[data-tab="sale"]'));
+    else if (activeSec.id === 'add' && !canAdd) show('sale', document.querySelector('nav button[data-tab="sale"]'));
   }
 }
 
@@ -606,7 +540,7 @@ function renderUserBadge() {
       <span class="cat" style="margin-right:6px;">${roleText}</span>
     </div>
     <div style="display:flex;gap:6px;">
-      ${isAdminUser() ? '<button type="button" class="btn2" onclick="openUsersManagerModal()">إدارة الموظفين</button>' : ''}
+      ${isAdminUser() ? '<button type="button" class="btn2" onclick="openUsersManagerModal()">إدارة الموظفين والصلاحيات</button>' : ''}
       <button type="button" class="btnW" onclick="logoutPhUser()">تبديل / خروج</button>
     </div>
   `;
@@ -671,34 +605,49 @@ function openUsersManagerModal() {
   const existing = document.getElementById('phUsersModal');
   if (existing) existing.remove();
 
+  const newUserChecksHtml = PERMISSION_OPTIONS.map(p => `
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:4px 0;cursor:pointer;">
+      <input type="checkbox" class="new-user-perm" data-perm="${p.key}" />
+      <span>${escHtml_(p.label)}</span>
+    </label>
+  `).join('');
+
+  const rowsHtml = phUsers.map((u, idx) => {
+    const permsChecks = u.role !== 'admin' ? PERMISSION_OPTIONS.map(p => `
+      <label style="display:flex;align-items:center;gap:6px;font-size:11px;margin:3px 0;cursor:pointer;">
+        <input type="checkbox" ${u.perms && u.perms[p.key] ? 'checked' : ''} onchange="toggleUserPerm(${idx}, '${p.key}', this.checked)" />
+        <span>${escHtml_(p.label)}</span>
+      </label>
+    `).join('') : '<div style="font-size:11px;color:#0284c7;margin-top:4px;">يمتلك جميع الصلاحيات تلقائياً</div>';
+
+    return `
+      <div style="padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <b>${escHtml_(u.name)}</b> <span class="cat">(${u.role === 'admin' ? 'مدير' : 'كاشير'})</span>
+            <div style="font-size:11px;color:#475569;">PIN: ${escHtml_(u.pin)}</div>
+          </div>
+          ${u.role !== 'admin' ? `<button type="button" class="btnD" onclick="deletePhUser(${idx})">حذف</button>` : ''}
+        </div>
+        <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
+          ${permsChecks}
+        </div>
+      </div>
+    `;
+  }).join('');
+
   const overlay = document.createElement('div');
   overlay.id = 'phUsersModal';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:14px;';
 
-  const rowsHtml = phUsers.map((u, idx) => `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #e2e8f0;font-size:13px;">
-      <div>
-        <b>${escHtml_(u.name)}</b> <span class="cat">(${u.role === 'admin' ? 'مدير' : 'كاشير'})</span>
-        <div style="font-size:11px;color:#475569;">PIN: ${escHtml_(u.pin)}</div>
-        ${u.role !== 'admin' ? `
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;margin-top:4px;cursor:pointer;">
-            <input type="checkbox" ${u.canAddStock ? 'checked' : ''} onchange="toggleCashierStockPerm(${idx}, this.checked)" />
-            <span>السماح بإضافة أدوية للمخزون</span>
-          </label>
-        ` : ''}
-      </div>
-      ${u.role !== 'admin' ? `<button type="button" class="btnD" onclick="deletePhUser(${idx})">حذف</button>` : ''}
-    </div>
-  `).join('');
-
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;text-align:right;">
+    <div style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;text-align:right;">
       <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
         <b>👥 إدارة المستخدمين والصلاحيات</b>
         <button type="button" onclick="document.getElementById('phUsersModal').remove()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button>
       </div>
       <div style="padding:12px;overflow:auto;flex:1;">
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;margin-bottom:12px;">
+        <div style="background:#f8fafc;padding:10px;border-radius:8px;margin-bottom:12px;border:1px solid #e2e8f0;">
           <div style="font-weight:700;font-size:13px;margin-bottom:6px;">إضافة مستخدم جديد</div>
           <input id="newUserName" type="text" placeholder="الاسم (مثال: أحمد)" style="width:100%;padding:7px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:6px;" />
           <input id="newUserPin" type="text" inputmode="numeric" maxlength="4" placeholder="رمز PIN من 4 أرقام" style="width:100%;padding:7px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:6px;" />
@@ -706,7 +655,9 @@ function openUsersManagerModal() {
             <option value="cashier">كاشير</option>
             <option value="admin">مدير</option>
           </select>
-          <button type="button" class="btn2" style="width:100%;" onclick="addPhUserFromModal()">+ إضافة المستخدم</button>
+          <div style="font-weight:700;font-size:12px;margin-bottom:4px;">تحديد الصلاحيات:</div>
+          ${newUserChecksHtml}
+          <button type="button" class="btn2" style="width:100%;margin-top:8px;" onclick="addPhUserFromModal()">+ إضافة المستخدم</button>
         </div>
         ${rowsHtml}
       </div>
@@ -724,21 +675,30 @@ function addPhUserFromModal() {
   if (phUsers.some(u => u.active !== false && normKey(u.name) === normKey(name))) {
     return alert('هذا الاسم مسجل مسبقاً');
   }
-  phUsers.push({
+
+  const perms = buildDefaultPerms_(role);
+  if (role !== 'admin') {
+    document.querySelectorAll('#phUsersModal .new-user-perm').forEach(cb => {
+      const k = cb.getAttribute('data-perm');
+      if (k) perms[k] = Boolean(cb.checked);
+    });
+  }
+
+  phUsers.push(normalizeUserObj_({
     id: 'usr_' + Date.now(),
     name,
     pin,
-    role: role === 'admin' ? 'admin' : 'cashier',
-    canAddStock: role === 'admin',
+    role,
+    perms,
     active: true
-  });
+  }));
   savePhUsers(true);
   openUsersManagerModal();
 }
 
-function toggleCashierStockPerm(idx, checked) {
-  if (!phUsers[idx]) return;
-  phUsers[idx].canAddStock = Boolean(checked);
+function toggleUserPerm(idx, permKey, checked) {
+  if (!phUsers[idx] || phUsers[idx].role === 'admin') return;
+  phUsers[idx].perms[permKey] = Boolean(checked);
   savePhUsers(true);
   if (activeUser && activeUser.id === phUsers[idx].id) {
     setActiveSession(phUsers[idx]);
@@ -752,6 +712,70 @@ function deletePhUser(idx) {
   savePhUsers(true);
   openUsersManagerModal();
 }
+
+(function bindMultiPermsAndSales() {
+  if (typeof window.checkout === 'function' && !window.checkout._multiPermBound) {
+    const _origCheckout = window.checkout;
+    window.checkout = function() {
+      if (!activeUser) {
+        openPinLoginModal();
+        return;
+      }
+      const prevLen = Array.isArray(sales) ? sales.length : 0;
+      const res = _origCheckout.apply(this, arguments);
+      if (Array.isArray(sales) && sales.length > prevLen && sales[0]) {
+        sales[0].cashierName = activeUser.name;
+        sales[0].cashierRole = activeUser.role;
+        save(true);
+        enqueueCloudOperation('sale_invoice', {
+          invoice: sales[0],
+          itemsSnapshot: items
+        });
+      }
+      return res;
+    };
+    window.checkout._multiPermBound = true;
+  }
+
+  const guarded = [
+    { fn: 'addDrug', perm: 'canAddStock', msg: 'لا تملك صلاحية إضافة أدوية للمخزون', sync: true },
+    { fn: 'saveEditDrug', perm: 'canEditStock', msg: 'لا تملك صلاحية تعديل المخزون والدفعات', sync: true },
+    { fn: 'deleteBatchFromItem', perm: 'canEditStock', msg: 'لا تملك صلاحية حذف الدفعات', sync: true },
+    { fn: 'delItem', perm: 'canDeleteStock', msg: 'لا تملك صلاحية حذف الأصناف', sync: true },
+    { fn: 'addCompanyDebt', perm: 'canManageDebts', msg: 'لا تملك صلاحية إدارة مديونيات الشركات', sync: false },
+    { fn: 'payCompanyDebt', perm: 'canManageDebts', msg: 'لا تملك صلاحية سداد مديونيات الشركات', sync: false },
+    { fn: 'delCompanyDebt', perm: 'canManageDebts', msg: 'لا تملك صلاحية حذف مديونيات الشركات', sync: false },
+    { fn: 'delCustomerDebtAll', perm: 'canManageDebts', msg: 'لا تملك صلاحية حذف ديون الزبائن', sync: false },
+    { fn: 'delSingleDebtRecord', perm: 'canManageDebts', msg: 'لا تملك صلاحية حذف سجل دين', sync: false }
+  ];
+
+  guarded.forEach(g => {
+    if (typeof window[g.fn] === 'function' && !window[g.fn]._multiPermBound) {
+      const _orig = window[g.fn];
+      window[g.fn] = function() {
+        if (!hasPerm(g.perm)) return alert(g.msg);
+        const res = _orig.apply(this, arguments);
+        if (g.sync) {
+          enqueueCloudOperation('inventory_update', { itemsSnapshot: items });
+        }
+        return res;
+      };
+      window[g.fn]._multiPermBound = true;
+    }
+  });
+
+  ['renderInv', 'renderDebts', 'renderCompDebts'].forEach(rFn => {
+    if (typeof window[rFn] === 'function' && !window[rFn]._permUiBound) {
+      const _origR = window[rFn];
+      window[rFn] = function() {
+        const res = _origR.apply(this, arguments);
+        applyRolePermissions();
+        return res;
+      };
+      window[rFn]._permUiBound = true;
+    }
+  });
+})();
 
 // ربط البيع وتحديثات المخزون والصلاحيات مرة واحدة بدون تكرار
 (function bindPharmacyCloudAndAuth() {
@@ -819,3 +843,36 @@ window.addEventListener('load', () => {
     flushCloudSyncQueue().then(pullCloudState);
   }, 1500);
 });
+// === عرض اسم الكاشير / المستخدم الحالي تلقائياً محل التوقيع ===
+(function bindCashierSignature() {
+  if (typeof window.signatureLine === 'function' && !window.signatureLine._cashierBound) {
+    const _origSig = window.signatureLine;
+    window.signatureLine = function() {
+      const base = String(_origSig.apply(this, arguments) || '');
+      const signerName = (activeUser && activeUser.name) ? String(activeUser.name).trim() : '';
+      if (!signerName) return base;
+      const safeName = escHtml_(signerName);
+      if (!base) return `التوقيع: <b>${safeName}</b>`;
+      return `${base} — <b>${safeName}</b>`;
+    };
+    window.signatureLine._cashierBound = true;
+  }
+
+  // عند فتح فاتورة مبيعات قديمة أو جديدة، يظهر اسم الكاشير المسجل على الفاتورة إن وُجد
+  if (typeof window.openSalesInvoice === 'function' && !window.openSalesInvoice._cashierBound) {
+    const _origOpenInv = window.openSalesInvoice;
+    window.openSalesInvoice = function(idx) {
+      const inv = Array.isArray(sales) ? sales[idx] : null;
+      const prevUser = activeUser;
+      if (inv && inv.cashierName) {
+        activeUser = Object.assign({}, activeUser || {}, { name: inv.cashierName });
+      }
+      try {
+        return _origOpenInv.apply(this, arguments);
+      } finally {
+        activeUser = prevUser;
+      }
+    };
+    window.openSalesInvoice._cashierBound = true;
+  }
+})();
