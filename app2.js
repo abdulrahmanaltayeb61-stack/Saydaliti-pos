@@ -375,164 +375,7 @@ if("serviceWorker" in navigator){ window.addEventListener("load", () => navigato
   setInterval(() => { checkExpiryAlerts(false); const h = new Date().getHours(); if(h >= 0 && h < 2){ runDailyPdfBackup(false); syncReportToDrive(false); } }, 60000);
 })();
 
-// === نظام المزامنة الفورية مع Google Sheets (SaydalitiCloud) ===
-const CLOUD_SYNC_QUEUE_KEY = 'ph_cloud_sync_queue_v1';
-const CLOUD_DEVICE_ID_KEY = 'ph_cloud_device_id_v1';
-
-function getCloudDeviceId_() {
-  let id = localStorage.getItem(CLOUD_DEVICE_ID_KEY);
-  if (!id) {
-    id = 'dev_' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem(CLOUD_DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-function getSyncQueue_() {
-  const q = safeLoad(CLOUD_SYNC_QUEUE_KEY, []);
-  return Array.isArray(q) ? q : [];
-}
-
-function setSyncQueue_(q) {
-  try {
-    localStorage.setItem(CLOUD_SYNC_QUEUE_KEY, JSON.stringify(q || []));
-  } catch (_) {}
-}
-
-function enqueueCloudOperation(type, payload) {
-  if (!type) return;
-  const op = {
-    opId: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-    type: type,
-    deviceId: getCloudDeviceId_(),
-    createdAt: new Date().toISOString(),
-    payload: payload || {}
-  };
-  const queue = getSyncQueue_();
-  queue.push(op);
-  setSyncQueue_(queue);
-  flushCloudSyncQueue();
-}
-
-async function flushCloudSyncQueue() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-
-  const queue = getSyncQueue_();
-  if (!queue.length) return;
-
-  const remaining = [];
-  for (let i = 0; i < queue.length; i++) {
-    const op = queue[i];
-    try {
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'sync_op',
-          operation: op
-        })
-      });
-    } catch (_) {
-      remaining.push(op);
-      remaining.push.apply(remaining, queue.slice(i + 1));
-      break;
-    }
-  }
-  setSyncQueue_(remaining);
-}
-
-// جلب المبيعات والأصناف من الشيت لتحديث الأجهزة الأخرى
-async function pullCloudState() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-  // لا تسحب فوق بيانات لم تُرسل بعد من هذا الجهاز
-  if (getSyncQueue_().length > 0) {
-    await flushCloudSyncQueue();
-    return;
-  }
-
-  try {
-    const res = await fetch(url + '?action=pull&_t=' + Date.now());
-    const data = await res.json();
-    if (!data || !data.ok) return;
-
-    let changed = false;
-
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      items = data.items.map(normalizeBatches);
-      window.items = items;
-      changed = true;
-    }
-
-    if (Array.isArray(data.sales) && data.sales.length > 0) {
-      const localMap = new Map(sales.map(s => [String(s.id), s]));
-      data.sales.forEach(s => {
-        if (s && s.id && !localMap.has(String(s.id))) {
-          localMap.set(String(s.id), s);
-          changed = true;
-        }
-      });
-      if (changed) {
-        sales = Array.from(localMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-      }
-    }
-
-    if (changed) {
-      save(true);
-      if (typeof renderDash === 'function') renderDash();
-      if (typeof renderSale === 'function') renderSale();
-      if (typeof renderInv === 'function') renderInv(document.getElementById('invSearch')?.value || '');
-    }
-  } catch (_) {}
-}
-
-// ربط دالة checkout وتحديثات المخزون بالمزامنة الفورية
-(function bindPharmacyCloudSync() {
-  if (typeof window.checkout === 'function' && !window.checkout._cloudBound) {
-    const _origCheckout = window.checkout;
-    window.checkout = function() {
-      const prevLen = Array.isArray(sales) ? sales.length : 0;
-      const res = _origCheckout.apply(this, arguments);
-      if (Array.isArray(sales) && sales.length > prevLen) {
-        const latestInv = sales[0]; // لأن checkout تستخدم sales.unshift(inv)
-        enqueueCloudOperation('sale_invoice', {
-          invoice: latestInv,
-          itemsSnapshot: items
-        });
-      }
-      return res;
-    };
-    window.checkout._cloudBound = true;
-  }
-
-  // مزامنة تعديلات المخزون (إضافة دواء / تعديل دفعة / حذف / تصفية)
-  ['addDrug', 'saveEditDrug', 'delItem', 'deleteBatchFromItem'].forEach(fnName => {
-    if (typeof window[fnName] === 'function' && !window[fnName]._cloudBound) {
-      const _origFn = window[fnName];
-      window[fnName] = function() {
-        const res = _origFn.apply(this, arguments);
-        enqueueCloudOperation('inventory_update', {
-          itemsSnapshot: items
-        });
-        return res;
-      };
-      window[fnName]._cloudBound = true;
-    }
-  });
-})();
-
-window.addEventListener('online', () => {
-  flushCloudSyncQueue().then(pullCloudState);
-});
-
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    flushCloudSyncQueue().then(pullCloudState);
-  }, 1500);
-});
-
+// === نظام المزامنة الفورية والمستخدمين والصلاحيات ===
 function escHtml_(val) {
   return String(val == null ? '' : val)
     .replace(/&/g, '&amp;')
@@ -543,147 +386,6 @@ function escHtml_(val) {
 
 const CLOUD_SYNC_QUEUE_KEY = 'ph_cloud_sync_queue_v1';
 const CLOUD_DEVICE_ID_KEY = 'ph_cloud_device_id_v1';
-
-function getCloudDeviceId_() {
-  let id = localStorage.getItem(CLOUD_DEVICE_ID_KEY);
-  if (!id) {
-    id = 'dev_' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem(CLOUD_DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-function getSyncQueue_() {
-  const q = safeLoad(CLOUD_SYNC_QUEUE_KEY, []);
-  return Array.isArray(q) ? q : [];
-}
-
-function setSyncQueue_(q) {
-  try {
-    localStorage.setItem(CLOUD_SYNC_QUEUE_KEY, JSON.stringify(q || []));
-  } catch (_) {}
-}
-
-function enqueueCloudOperation(type, payload) {
-  if (!type) return;
-  const op = {
-    opId: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-    type: type,
-    deviceId: getCloudDeviceId_(),
-    createdAt: new Date().toISOString(),
-    payload: payload || {}
-  };
-  const queue = getSyncQueue_();
-  queue.push(op);
-  setSyncQueue_(queue);
-  flushCloudSyncQueue();
-}
-
-async function flushCloudSyncQueue() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-
-  const queue = getSyncQueue_();
-  if (!queue.length) return;
-
-  const remaining = [];
-  for (let i = 0; i < queue.length; i++) {
-    const op = queue[i];
-    try {
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'sync_op',
-          operation: op
-        })
-      });
-    } catch (_) {
-      remaining.push(op);
-      remaining.push.apply(remaining, queue.slice(i + 1));
-      break;
-    }
-  }
-  setSyncQueue_(remaining);
-}
-
-async function pullCloudState() {
-  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-  if (!url || !navigator.onLine) return;
-  if (getSyncQueue_().length > 0) {
-    await flushCloudSyncQueue();
-    return;
-  }
-
-  try {
-    const res = await fetch(url + '?action=pull&_t=' + Date.now());
-    const data = await res.json();
-    if (!data || !data.ok) return;
-
-    let changed = false;
-
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      items = data.items.map(normalizeBatches);
-      window.items = items;
-      changed = true;
-    }
-
-    if (Array.isArray(data.sales) && data.sales.length > 0) {
-      const localMap = new Map(sales.map(s => [String(s.id), s]));
-      data.sales.forEach(s => {
-        if (s && s.id && !localMap.has(String(s.id))) {
-          localMap.set(String(s.id), s);
-          changed = true;
-        }
-      });
-      if (changed) {
-        sales = Array.from(localMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-      }
-    }
-
-    if (changed) {
-      save(true);
-      if (typeof renderDash === 'function') renderDash();
-      if (typeof renderSale === 'function') renderSale();
-      if (typeof renderInv === 'function') renderInv(document.getElementById('invSearch')?.value || '');
-    }
-  } catch (_) {}
-}
-
-(function bindPharmacyCloudSync() {
-  if (typeof window.checkout === 'function' && !window.checkout._cloudBound) {
-    const _origCheckout = window.checkout;
-    window.checkout = function() {
-      const prevLen = Array.isArray(sales) ? sales.length : 0;
-      const res = _origCheckout.apply(this, arguments);
-      if (Array.isArray(sales) && sales.length > prevLen) {
-        const latestInv = sales[0];
-        enqueueCloudOperation('sale_invoice', {
-          invoice: latestInv,
-          itemsSnapshot: items
-        });
-      }
-      return res;
-    };
-    window.checkout._cloudBound = true;
-  }
-
-  ['addDrug', 'saveEditDrug', 'delItem', 'deleteBatchFromItem'].forEach(fnName => {
-    if (typeof window[fnName] === 'function' && !window[fnName]._cloudBound) {
-      const _origFn = window[fnName];
-      window[fnName] = function() {
-        const res = _origFn.apply(this, arguments);
-        enqueueCloudOperation('inventory_update', {
-          itemsSnapshot: items
-        });
-        return res;
-      };
-      window[fnName]._cloudBound = true;
-    }
-  });
-})();
-
 const PH_USERS_KEY = 'ph_users_v1';
 const PH_SESSION_KEY = 'ph_active_user_v1';
 
@@ -697,6 +399,70 @@ if (!Array.isArray(phUsers) || !phUsers.length) {
 }
 
 let activeUser = safeLoad(PH_SESSION_KEY, null);
+
+function getCloudDeviceId_() {
+  let id = localStorage.getItem(CLOUD_DEVICE_ID_KEY);
+  if (!id) {
+    id = 'dev_' + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem(CLOUD_DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+function getSyncQueue_() {
+  const q = safeLoad(CLOUD_SYNC_QUEUE_KEY, []);
+  return Array.isArray(q) ? q : [];
+}
+
+function setSyncQueue_(q) {
+  try {
+    localStorage.setItem(CLOUD_SYNC_QUEUE_KEY, JSON.stringify(q || []));
+  } catch (_) {}
+}
+
+function enqueueCloudOperation(type, payload) {
+  if (!type) return;
+  const op = {
+    opId: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    type: type,
+    deviceId: getCloudDeviceId_(),
+    createdAt: new Date().toISOString(),
+    payload: payload || {}
+  };
+  const queue = getSyncQueue_();
+  queue.push(op);
+  setSyncQueue_(queue);
+  flushCloudSyncQueue();
+}
+
+async function flushCloudSyncQueue() {
+  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+  if (!url || !navigator.onLine) return;
+
+  const queue = getSyncQueue_();
+  if (!queue.length) return;
+
+  const remaining = [];
+  for (let i = 0; i < queue.length; i++) {
+    const op = queue[i];
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'sync_op',
+          operation: op
+        })
+      });
+    } catch (_) {
+      remaining.push(op);
+      remaining.push.apply(remaining, queue.slice(i + 1));
+      break;
+    }
+  }
+  setSyncQueue_(remaining);
+}
 
 function savePhUsers(syncCloud = true) {
   try {
@@ -713,6 +479,54 @@ function savePhUsers(syncCloud = true) {
       }).catch(() => {});
     }
   }
+}
+
+async function pullCloudState() {
+  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+  if (!url || !navigator.onLine) return;
+  if (getSyncQueue_().length > 0) {
+    await flushCloudSyncQueue();
+    return;
+  }
+
+  try {
+    const res = await fetch(url + '?action=pull&_t=' + Date.now());
+    const data = await res.json();
+    if (!data || !data.ok) return;
+
+    let changed = false;
+
+    if (Array.isArray(data.users) && data.users.length > 0) {
+      phUsers = data.users;
+      savePhUsers(false);
+    }
+
+    if (Array.isArray(data.items) && data.items.length > 0) {
+      items = data.items.map(normalizeBatches);
+      window.items = items;
+      changed = true;
+    }
+
+    if (Array.isArray(data.sales) && data.sales.length > 0) {
+      const localMap = new Map(sales.map(s => [String(s.id), s]));
+      data.sales.forEach(s => {
+        if (s && s.id && !localMap.has(String(s.id))) {
+          localMap.set(String(s.id), s);
+          changed = true;
+        }
+      });
+      if (changed) {
+        sales = Array.from(localMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      }
+    }
+
+    if (changed) {
+      save(true);
+      if (typeof renderDash === 'function') renderDash();
+      if (typeof renderSale === 'function') renderSale();
+      if (typeof renderInv === 'function') renderInv(document.getElementById('invSearch')?.value || '');
+    }
+  } catch (_) {}
 }
 
 function setActiveSession(user) {
@@ -939,8 +753,9 @@ function deletePhUser(idx) {
   openUsersManagerModal();
 }
 
-(function bindAuthAndSalesCashier() {
-  if (typeof window.checkout === 'function' && !window.checkout._authBound) {
+// ربط البيع وتحديثات المخزون والصلاحيات مرة واحدة بدون تكرار
+(function bindPharmacyCloudAndAuth() {
+  if (typeof window.checkout === 'function' && !window.checkout._boundAll) {
     const _origCheckout = window.checkout;
     window.checkout = function() {
       if (!activeUser) {
@@ -960,38 +775,25 @@ function deletePhUser(idx) {
       }
       return res;
     };
-    window.checkout._authBound = true;
+    window.checkout._boundAll = true;
   }
 
-  if (typeof window.addDrug === 'function' && !window.addDrug._authBound) {
-    const _origAddDrug = window.addDrug;
-    window.addDrug = function() {
-      if (!canUserAddStock()) {
-        return alert('لا تملك صلاحية إضافة أدوية للمخزون');
-      }
-      return _origAddDrug.apply(this, arguments);
-    };
-    window.addDrug._authBound = true;
-  }
-
-  if (typeof window.pullCloudState === 'function' && !window.pullCloudState._usersBound) {
-    const _origPull = window.pullCloudState;
-    window.pullCloudState = async function() {
-      const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
-      if (url && navigator.onLine && (!getSyncQueue_ || !getSyncQueue_().length)) {
-        try {
-          const r = await fetch(url + '?action=pull&_u=1&_t=' + Date.now());
-          const d = await r.json();
-          if (d && d.ok && Array.isArray(d.users) && d.users.length) {
-            phUsers = d.users;
-            savePhUsers(false);
-          }
-        } catch (_) {}
-      }
-      return _origPull.apply(this, arguments);
-    };
-    window.pullCloudState._usersBound = true;
-  }
+  ['addDrug', 'saveEditDrug', 'delItem', 'deleteBatchFromItem'].forEach(fnName => {
+    if (typeof window[fnName] === 'function' && !window[fnName]._boundAll) {
+      const _origFn = window[fnName];
+      window[fnName] = function() {
+        if (fnName === 'addDrug' && !canUserAddStock()) {
+          return alert('لا تملك صلاحية إضافة أدوية للمخزون');
+        }
+        const res = _origFn.apply(this, arguments);
+        enqueueCloudOperation('inventory_update', {
+          itemsSnapshot: items
+        });
+        return res;
+      };
+      window[fnName]._boundAll = true;
+    }
+  });
 })();
 
 function initAuthUi_() {
@@ -1007,3 +809,13 @@ if (document.readyState === 'loading') {
 } else {
   initAuthUi_();
 }
+
+window.addEventListener('online', () => {
+  flushCloudSyncQueue().then(pullCloudState);
+});
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    flushCloudSyncQueue().then(pullCloudState);
+  }, 1500);
+});
