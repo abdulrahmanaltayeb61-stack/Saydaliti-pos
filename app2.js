@@ -994,20 +994,16 @@ function deletePhUser(idx) {
   }
 })();
 
-window.addEventListener('DOMContentLoaded', () => {
+function initAuthUi_() {
   renderUserBadge();
   applyRolePermissions();
   if (!activeUser) {
     openPinLoginModal();
   }
-});
+}
 
-window.addEventListener('online', () => {
-  flushCloudSyncQueue().then(pullCloudState);
-});
-
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    flushCloudSyncQueue().then(pullCloudState);
-  }, 1500);
-});
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', initAuthUi_);
+} else {
+  initAuthUi_();
+}
