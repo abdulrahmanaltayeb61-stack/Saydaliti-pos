@@ -532,3 +532,482 @@ window.addEventListener('load', () => {
     flushCloudSyncQueue().then(pullCloudState);
   }, 1500);
 });
+
+function escHtml_(val) {
+  return String(val == null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const CLOUD_SYNC_QUEUE_KEY = 'ph_cloud_sync_queue_v1';
+const CLOUD_DEVICE_ID_KEY = 'ph_cloud_device_id_v1';
+
+function getCloudDeviceId_() {
+  let id = localStorage.getItem(CLOUD_DEVICE_ID_KEY);
+  if (!id) {
+    id = 'dev_' + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem(CLOUD_DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+function getSyncQueue_() {
+  const q = safeLoad(CLOUD_SYNC_QUEUE_KEY, []);
+  return Array.isArray(q) ? q : [];
+}
+
+function setSyncQueue_(q) {
+  try {
+    localStorage.setItem(CLOUD_SYNC_QUEUE_KEY, JSON.stringify(q || []));
+  } catch (_) {}
+}
+
+function enqueueCloudOperation(type, payload) {
+  if (!type) return;
+  const op = {
+    opId: 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    type: type,
+    deviceId: getCloudDeviceId_(),
+    createdAt: new Date().toISOString(),
+    payload: payload || {}
+  };
+  const queue = getSyncQueue_();
+  queue.push(op);
+  setSyncQueue_(queue);
+  flushCloudSyncQueue();
+}
+
+async function flushCloudSyncQueue() {
+  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+  if (!url || !navigator.onLine) return;
+
+  const queue = getSyncQueue_();
+  if (!queue.length) return;
+
+  const remaining = [];
+  for (let i = 0; i < queue.length; i++) {
+    const op = queue[i];
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'sync_op',
+          operation: op
+        })
+      });
+    } catch (_) {
+      remaining.push(op);
+      remaining.push.apply(remaining, queue.slice(i + 1));
+      break;
+    }
+  }
+  setSyncQueue_(remaining);
+}
+
+async function pullCloudState() {
+  const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+  if (!url || !navigator.onLine) return;
+  if (getSyncQueue_().length > 0) {
+    await flushCloudSyncQueue();
+    return;
+  }
+
+  try {
+    const res = await fetch(url + '?action=pull&_t=' + Date.now());
+    const data = await res.json();
+    if (!data || !data.ok) return;
+
+    let changed = false;
+
+    if (Array.isArray(data.items) && data.items.length > 0) {
+      items = data.items.map(normalizeBatches);
+      window.items = items;
+      changed = true;
+    }
+
+    if (Array.isArray(data.sales) && data.sales.length > 0) {
+      const localMap = new Map(sales.map(s => [String(s.id), s]));
+      data.sales.forEach(s => {
+        if (s && s.id && !localMap.has(String(s.id))) {
+          localMap.set(String(s.id), s);
+          changed = true;
+        }
+      });
+      if (changed) {
+        sales = Array.from(localMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      }
+    }
+
+    if (changed) {
+      save(true);
+      if (typeof renderDash === 'function') renderDash();
+      if (typeof renderSale === 'function') renderSale();
+      if (typeof renderInv === 'function') renderInv(document.getElementById('invSearch')?.value || '');
+    }
+  } catch (_) {}
+}
+
+(function bindPharmacyCloudSync() {
+  if (typeof window.checkout === 'function' && !window.checkout._cloudBound) {
+    const _origCheckout = window.checkout;
+    window.checkout = function() {
+      const prevLen = Array.isArray(sales) ? sales.length : 0;
+      const res = _origCheckout.apply(this, arguments);
+      if (Array.isArray(sales) && sales.length > prevLen) {
+        const latestInv = sales[0];
+        enqueueCloudOperation('sale_invoice', {
+          invoice: latestInv,
+          itemsSnapshot: items
+        });
+      }
+      return res;
+    };
+    window.checkout._cloudBound = true;
+  }
+
+  ['addDrug', 'saveEditDrug', 'delItem', 'deleteBatchFromItem'].forEach(fnName => {
+    if (typeof window[fnName] === 'function' && !window[fnName]._cloudBound) {
+      const _origFn = window[fnName];
+      window[fnName] = function() {
+        const res = _origFn.apply(this, arguments);
+        enqueueCloudOperation('inventory_update', {
+          itemsSnapshot: items
+        });
+        return res;
+      };
+      window[fnName]._cloudBound = true;
+    }
+  });
+})();
+
+const PH_USERS_KEY = 'ph_users_v1';
+const PH_SESSION_KEY = 'ph_active_user_v1';
+
+const DEFAULT_PH_USERS = [
+  { id: 'usr_admin_1', name: 'المدير', pin: '1234', role: 'admin', canAddStock: true, active: true }
+];
+
+let phUsers = safeLoad(PH_USERS_KEY, null);
+if (!Array.isArray(phUsers) || !phUsers.length) {
+  phUsers = JSON.parse(JSON.stringify(DEFAULT_PH_USERS));
+}
+
+let activeUser = safeLoad(PH_SESSION_KEY, null);
+
+function savePhUsers(syncCloud = true) {
+  try {
+    localStorage.setItem(PH_USERS_KEY, JSON.stringify(phUsers));
+  } catch (_) {}
+  if (syncCloud) {
+    const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+    if (url && navigator.onLine) {
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'sync_users', users: phUsers })
+      }).catch(() => {});
+    }
+  }
+}
+
+function setActiveSession(user) {
+  activeUser = user ? {
+    id: user.id,
+    name: user.name,
+    role: user.role === 'admin' ? 'admin' : 'cashier',
+    canAddStock: user.role === 'admin' ? true : Boolean(user.canAddStock)
+  } : null;
+  try {
+    if (activeUser) localStorage.setItem(PH_SESSION_KEY, JSON.stringify(activeUser));
+    else localStorage.removeItem(PH_SESSION_KEY);
+  } catch (_) {}
+  applyRolePermissions();
+  renderUserBadge();
+}
+
+function isAdminUser() {
+  return activeUser && activeUser.role === 'admin';
+}
+
+function canUserAddStock() {
+  if (!activeUser) return false;
+  if (activeUser.role === 'admin') return true;
+  return Boolean(activeUser.canAddStock);
+}
+
+function applyRolePermissions() {
+  const admin = isAdminUser();
+  const allowStockAdd = canUserAddStock();
+
+  document.querySelectorAll('nav button[data-tab]').forEach(btn => {
+    const tab = btn.getAttribute('data-tab');
+    if (tab === 'rep' || tab === 'set') {
+      btn.style.display = admin ? '' : 'none';
+    } else if (tab === 'add') {
+      btn.style.display = allowStockAdd ? '' : 'none';
+    } else {
+      btn.style.display = '';
+    }
+  });
+
+  document.querySelectorAll('#invBody button.btn2, #invBody button.btnD').forEach(b => {
+    b.style.display = admin ? '' : 'none';
+  });
+
+  const clearBtn = document.getElementById('runClearanceActionBtn');
+  if (clearBtn) clearBtn.style.display = admin ? '' : 'none';
+
+  const activeSec = Array.from(document.querySelectorAll('.page-section')).find(s => !s.classList.contains('hidden'));
+  if (activeSec) {
+    if ((activeSec.id === 'rep' || activeSec.id === 'set') && !admin) {
+      show('sale', document.querySelector('nav button[data-tab="sale"]'));
+    } else if (activeSec.id === 'add' && !allowStockAdd) {
+      show('sale', document.querySelector('nav button[data-tab="sale"]'));
+    }
+  }
+}
+
+function renderUserBadge() {
+  let badge = document.getElementById('phActiveUserBar');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'phActiveUserBar';
+    badge.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #cbd5e1;padding:8px 12px;border-radius:10px;margin:8px 0;font-size:13px;';
+    const header = document.querySelector('header') || document.body.firstElementChild;
+    if (header && header.parentNode) header.parentNode.insertBefore(badge, header.nextSibling);
+  }
+  if (!activeUser) {
+    badge.innerHTML = '<span>غير مسجل دخول</span><button type="button" class="btn2" onclick="openPinLoginModal()">تسجيل الدخول</button>';
+    return;
+  }
+  const roleText = activeUser.role === 'admin' ? 'مدير النظام' : 'كاشير';
+  badge.innerHTML = `
+    <div>
+      👤 <b>${escHtml_(activeUser.name)}</b>
+      <span class="cat" style="margin-right:6px;">${roleText}</span>
+    </div>
+    <div style="display:flex;gap:6px;">
+      ${isAdminUser() ? '<button type="button" class="btn2" onclick="openUsersManagerModal()">إدارة الموظفين</button>' : ''}
+      <button type="button" class="btnW" onclick="logoutPhUser()">تبديل / خروج</button>
+    </div>
+  `;
+}
+
+function openPinLoginModal() {
+  const existing = document.getElementById('phPinLoginModal');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'phPinLoginModal';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:999999;padding:16px;';
+
+  const activeList = phUsers.filter(u => u.active !== false);
+  const optionsHtml = activeList.map(u => `<option value="${escHtml_(u.name)}">${escHtml_(u.name)} (${u.role === 'admin' ? 'مدير' : 'كاشير'})</option>`).join('');
+
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:14px;max-width:360px;width:100%;padding:20px;box-shadow:0 16px 38px rgba(0,0,0,0.28);text-align:right;">
+      <h3 style="margin:0 0 6px;color:#0f172a;">🔐 تسجيل الدخول — صيدليتي</h3>
+      <p style="margin:0 0 14px;color:#475569;font-size:13px;">اختر الاسم وأدخل رمز PIN المكوّن من 4 أرقام</p>
+      <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">الاسم</label>
+      <select id="loginUserSelect" style="width:100%;padding:9px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:12px;font-size:14px;">
+        ${optionsHtml}
+      </select>
+      <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">رمز PIN (4 أرقام)</label>
+      <input id="loginPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" style="width:100%;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:14px;font-size:18px;letter-spacing:8px;text-align:center;" />
+      <button type="button" id="submitPinLoginBtn" style="width:100%;padding:10px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer;">دخول</button>
+      <div style="margin-top:10px;font-size:11px;color:#64748b;text-align:center;">المدير الافتراضي: المدير — الرمز: 1234</div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  const pinInput = document.getElementById('loginPinInput');
+  setTimeout(() => pinInput && pinInput.focus(), 80);
+
+  const doLogin = () => {
+    const chosenName = document.getElementById('loginUserSelect').value;
+    const pinVal = (pinInput.value || '').trim();
+    const found = activeList.find(u => u.name === chosenName && String(u.pin) === pinVal);
+    if (!found) {
+      alert('الاسم أو رمز PIN غير صحيح');
+      pinInput.value = '';
+      pinInput.focus();
+      return;
+    }
+    setActiveSession(found);
+    overlay.remove();
+    show('sale', document.querySelector('nav button[data-tab="sale"]'));
+  };
+
+  document.getElementById('submitPinLoginBtn').onclick = doLogin;
+  pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+}
+
+function logoutPhUser() {
+  setActiveSession(null);
+  openPinLoginModal();
+}
+
+function openUsersManagerModal() {
+  if (!isAdminUser()) return alert('هذه الشاشة متاحة للمدير فقط');
+  const existing = document.getElementById('phUsersModal');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'phUsersModal';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:14px;';
+
+  const rowsHtml = phUsers.map((u, idx) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #e2e8f0;font-size:13px;">
+      <div>
+        <b>${escHtml_(u.name)}</b> <span class="cat">(${u.role === 'admin' ? 'مدير' : 'كاشير'})</span>
+        <div style="font-size:11px;color:#475569;">PIN: ${escHtml_(u.pin)}</div>
+        ${u.role !== 'admin' ? `
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;margin-top:4px;cursor:pointer;">
+            <input type="checkbox" ${u.canAddStock ? 'checked' : ''} onchange="toggleCashierStockPerm(${idx}, this.checked)" />
+            <span>السماح بإضافة أدوية للمخزون</span>
+          </label>
+        ` : ''}
+      </div>
+      ${u.role !== 'admin' ? `<button type="button" class="btnD" onclick="deletePhUser(${idx})">حذف</button>` : ''}
+    </div>
+  `).join('');
+
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;text-align:right;">
+      <div style="padding:12px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+        <b>👥 إدارة المستخدمين والصلاحيات</b>
+        <button type="button" onclick="document.getElementById('phUsersModal').remove()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:12px;overflow:auto;flex:1;">
+        <div style="background:#f8fafc;padding:10px;border-radius:8px;margin-bottom:12px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px;">إضافة مستخدم جديد</div>
+          <input id="newUserName" type="text" placeholder="الاسم (مثال: أحمد)" style="width:100%;padding:7px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:6px;" />
+          <input id="newUserPin" type="text" inputmode="numeric" maxlength="4" placeholder="رمز PIN من 4 أرقام" style="width:100%;padding:7px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:6px;" />
+          <select id="newUserRole" style="width:100%;padding:7px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:8px;">
+            <option value="cashier">كاشير</option>
+            <option value="admin">مدير</option>
+          </select>
+          <button type="button" class="btn2" style="width:100%;" onclick="addPhUserFromModal()">+ إضافة المستخدم</button>
+        </div>
+        ${rowsHtml}
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+
+function addPhUserFromModal() {
+  const name = (document.getElementById('newUserName')?.value || '').trim();
+  const pin = (document.getElementById('newUserPin')?.value || '').trim();
+  const role = document.getElementById('newUserRole')?.value || 'cashier';
+  if (!name) return alert('أدخل اسم المستخدم');
+  if (!/^\d{4}$/.test(pin)) return alert('رمز PIN يجب أن يتكون من 4 أرقام بالضبط');
+  if (phUsers.some(u => u.active !== false && normKey(u.name) === normKey(name))) {
+    return alert('هذا الاسم مسجل مسبقاً');
+  }
+  phUsers.push({
+    id: 'usr_' + Date.now(),
+    name,
+    pin,
+    role: role === 'admin' ? 'admin' : 'cashier',
+    canAddStock: role === 'admin',
+    active: true
+  });
+  savePhUsers(true);
+  openUsersManagerModal();
+}
+
+function toggleCashierStockPerm(idx, checked) {
+  if (!phUsers[idx]) return;
+  phUsers[idx].canAddStock = Boolean(checked);
+  savePhUsers(true);
+  if (activeUser && activeUser.id === phUsers[idx].id) {
+    setActiveSession(phUsers[idx]);
+  }
+}
+
+function deletePhUser(idx) {
+  if (!phUsers[idx] || phUsers[idx].role === 'admin') return;
+  if (!confirm('حذف المستخدم (' + phUsers[idx].name + ') ؟')) return;
+  phUsers.splice(idx, 1);
+  savePhUsers(true);
+  openUsersManagerModal();
+}
+
+(function bindAuthAndSalesCashier() {
+  if (typeof window.checkout === 'function' && !window.checkout._authBound) {
+    const _origCheckout = window.checkout;
+    window.checkout = function() {
+      if (!activeUser) {
+        openPinLoginModal();
+        return;
+      }
+      const prevLen = Array.isArray(sales) ? sales.length : 0;
+      const res = _origCheckout.apply(this, arguments);
+      if (Array.isArray(sales) && sales.length > prevLen && sales[0]) {
+        sales[0].cashierName = activeUser.name;
+        sales[0].cashierRole = activeUser.role;
+        save(true);
+        enqueueCloudOperation('sale_invoice', {
+          invoice: sales[0],
+          itemsSnapshot: items
+        });
+      }
+      return res;
+    };
+    window.checkout._authBound = true;
+  }
+
+  if (typeof window.addDrug === 'function' && !window.addDrug._authBound) {
+    const _origAddDrug = window.addDrug;
+    window.addDrug = function() {
+      if (!canUserAddStock()) {
+        return alert('لا تملك صلاحية إضافة أدوية للمخزون');
+      }
+      return _origAddDrug.apply(this, arguments);
+    };
+    window.addDrug._authBound = true;
+  }
+
+  if (typeof window.pullCloudState === 'function' && !window.pullCloudState._usersBound) {
+    const _origPull = window.pullCloudState;
+    window.pullCloudState = async function() {
+      const url = (settings && settings.gasUrl) ? settings.gasUrl : CLOUD_REPORT_URL;
+      if (url && navigator.onLine && (!getSyncQueue_ || !getSyncQueue_().length)) {
+        try {
+          const r = await fetch(url + '?action=pull&_u=1&_t=' + Date.now());
+          const d = await r.json();
+          if (d && d.ok && Array.isArray(d.users) && d.users.length) {
+            phUsers = d.users;
+            savePhUsers(false);
+          }
+        } catch (_) {}
+      }
+      return _origPull.apply(this, arguments);
+    };
+    window.pullCloudState._usersBound = true;
+  }
+})();
+
+window.addEventListener('DOMContentLoaded', () => {
+  renderUserBadge();
+  applyRolePermissions();
+  if (!activeUser) {
+    openPinLoginModal();
+  }
+});
+
+window.addEventListener('online', () => {
+  flushCloudSyncQueue().then(pullCloudState);
+});
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    flushCloudSyncQueue().then(pullCloudState);
+  }, 1500);
+});
